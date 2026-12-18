@@ -1,0 +1,43 @@
+# TokenTrim Test Suite
+
+This document lists the automated unit tests covering the deterministic cost calculation engine (`src/lib/cost-engine/`).
+
+## How to Run Tests
+
+On macOS / Linux:
+
+```bash
+npm test
+```
+
+On Windows PowerShell 5.1:
+
+```powershell
+npm.cmd test
+```
+
+Additional verification checks:
+
+```powershell
+npm.cmd run type-check
+npm.cmd run lint
+```
+
+## Test Files
+
+### `tests/cost-engine.test.ts`
+
+Unit tests for `calculateBaseMonthlyCost`, `calculateWorkloadLine`, `calculatePortfolio`, `resolveCtaTier`, and `sanitizeWorkloadLine` (powered by Vitest).
+
+| # | Test Case | What It Covers |
+|---|-----------|----------------|
+| 1 | `computes exact baseline token cost math deterministically` | Verifies exact monthly USD token math (`requestsPerMonth * (avgInputTokens * inputPer1M + avgOutputTokens * outputPer1M) / 1_000_000`) on `gpt-6.3-astra` and confirms identical outputs across repeated runs. |
+| 2 | `selects the cheapest eligible model downgrade per (taskType, qualityRequirement)` | Verifies model filtering and ranking across `must_stay_frontier`, `good_enough`, and `cheapest_that_works`, plus keeping the current model (`downgrade = $0`) when already on the cheapest eligible option. |
+| 3 | `enforces strict no-double-counting invariants and applies caching on the recommended model only` | Proves `currentMonthlyCost - selfServeOptimizedCost === downgrade + caching + batch + routing` and `currentMonthlyCost - optimizedMonthlyCost === sum(all 5 levers)` within `1e-6`, verifies `leverOrder`, and proves prompt caching is calculated strictly on the recommended model's rates rather than the replaced model's rates. |
+| 4 | `calculates prompt caching write+read blended math and returns $0 when unsupported or below prefix threshold` | Verifies the 95% cache read / 5% cache write blended rate on Anthropic's 1.25x cache write pricing (`claude-sonnet-5-5`), verifies `$0` when `avgInputTokens < 512`, and verifies `$0` on providers without prompt caching (`llama-4-maverick-17b-fp8`). |
+| 5 | `stacks batch pricing strictly on post-cache cost and returns $0 when batch is unsupported` | Verifies batch savings are calculated strictly on `postCacheCost` (never double-counting caching savings) and returns `$0` for models with `batchDiscount: null` (`deepseek-flash-offpeak`). |
+| 6 | `applies smart routing for must_stay_frontier and zeroes it out when already on a small model` | Verifies 40% routine-request routing to the same-provider small model (`claude-haiku-5-5`) when the recommended model is non-small, and confirms `$0` routing savings + rationale when the recommended model is already in the `small` tier. |
+| 7 | `applies Meterline 20% committed capacity strictly on post-routing spend` | Verifies `committedCapacity === selfServeOptimizedCost * 0.20` and `optimizedMonthlyCost === selfServeOptimizedCost * 0.80` (strictly post-routing, never 20% of baseline). |
+| 8 | `aggregates portfolio totals and classifies CTA tier thresholds accurately` | Verifies multi-line portfolio aggregation, portfolio-level waterfall invariants, annualization (`monthlySavings * 12`), empty portfolio handling, and all three CTA tiers (`meterline_high_value >= $1,000/mo`, `standard`, `already_efficient < $50/mo`). |
+| 9 | `returns top-3 ranked eligible model options and a crisp recommendation reason` | Verifies `topThreeOptions` returns up to 3 eligible models sorted by ascending base monthly cost with `qualityTier`, `tradeOffNote`, and `savingsVsCurrent`, plus a human-readable `recommendationReason`. |
+| 10 | `validates unknown modelId and sanitizes invalid/out-of-range numeric inputs` | Verifies clear error throwing on unknown `modelId` and clamping of negative, `NaN`, `Infinity`, and out-of-range (`< 0` or `> 1`) numeric fields without producing `NaN` or negative costs. |
