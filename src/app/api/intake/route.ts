@@ -1,0 +1,258 @@
+import { NextResponse } from 'next/server';
+import {
+  buildIntakeUserPrompt,
+  checkRateLimit,
+  ESTIMATED_MAX_CALL_COST_USD,
+  getClientIp,
+  INTAKE_SYSTEM_PROMPT,
+  INTAKE_TIMEOUT_MS,
+  IntakeRequestSchema,
+  parseAndValidateIntakePayload,
+  reconcileDailySpend,
+  reserveDailySpend,
+} from '@/lib/intake';
+
+export const runtime = 'nodejs';
+
+interface ProviderCallResult {
+  rawText: string;
+  actualCostUsd: number;
+  provider: 'openai' | 'anthropic';
+  model: string;
+}
+
+const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
+const DEFAULT_ANTHROPIC_MODEL = 'claude-3-5-haiku-latest';
+
+// Conservative token rates for spend tracking on parser models (USD per 1M tokens)
+const OPENAI_PARSER_INPUT_PER_1M = 0.15;
+const OPENAI_PARSER_OUTPUT_PER_1M = 0.6;
+const ANTHROPIC_PARSER_INPUT_PER_1M = 0.8;
+const ANTHROPIC_PARSER_OUTPUT_PER_1M = 4.0;
+
+async function callOpenAI(
+  description: string,
+  apiKey: string,
+  signal: AbortSignal,
+): Promise<ProviderCallResult> {
+  const model = process.env.INTAKE_MODEL?.trim() || DEFAULT_OPENAI_MODEL;
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      temperature: 0,
+      max_tokens: 1000,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: INTAKE_SYSTEM_PROMPT },
+        { role: 'user', content: buildIntakeUserPrompt(description) },
+      ],
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`OpenAI API responded with status ${response.status}`);
+  }
+
+  const data = (await response.json()) as {
+    choices?: Array<{ message?: { content?: string | null } }>;
+    usage?: { prompt_tokens?: number; completion_tokens?: number };
+  };
+
+  const rawText = data.choices?.[0]?.message?.content ?? '';
+  const inputTokens = data.usage?.prompt_tokens ?? 1200;
+  const outputTokens = data.usage?.completion_tokens ?? 400;
+  const actualCostUsd =
+    (inputTokens * OPENAI_PARSER_INPUT_PER_1M +
+      outputTokens * OPENAI_PARSER_OUTPUT_PER_1M) /
+    1_000_000;
+
+  return { rawText, actualCostUsd, provider: 'openai', model };
+}
+
+async function callAnthropic(
+  description: string,
+  apiKey: string,
+  signal: AbortSignal,
+): Promise<ProviderCallResult> {
+  const model = process.env.INTAKE_MODEL?.trim() || DEFAULT_ANTHROPIC_MODEL;
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+    },
+    body: JSON.stringify({
+      model,
+      temperature: 0,
+      max_tokens: 1000,
+      system: INTAKE_SYSTEM_PROMPT,
+      messages: [{ role: 'user', content: buildIntakeUserPrompt(description) }],
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Anthropic API responded with status ${response.status}`);
+  }
+
+  const data = (await response.json()) as {
+    content?: Array<{ type?: string; text?: string }>;
+    usage?: { input_tokens?: number; output_tokens?: number };
+  };
+
+  const rawText =
+    data.content?.find((block) => block.type === 'text')?.text ?? '';
+  const inputTokens = data.usage?.input_tokens ?? 1200;
+  const outputTokens = data.usage?.output_tokens ?? 400;
+  const actualCostUsd =
+    (inputTokens * ANTHROPIC_PARSER_INPUT_PER_1M +
+      outputTokens * ANTHROPIC_PARSER_OUTPUT_PER_1M) /
+    1_000_000;
+
+  return { rawText, actualCostUsd, provider: 'anthropic', model };
+}
+
+export async function POST(request: Request): Promise<NextResponse> {
+  // 1. Parse and validate request body
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      {
+        fallback: true,
+        reason: 'invalid_request',
+        message: 'Invalid JSON request body. Please use the manual form below.',
+      },
+      { status: 400 },
+    );
+  }
+
+  const parsedRequest = IntakeRequestSchema.safeParse(body);
+  if (!parsedRequest.success) {
+    return NextResponse.json(
+      {
+        fallback: false,
+        reason: 'invalid_request',
+        message:
+          parsedRequest.error.issues[0]?.message ??
+          'Please enter a valid workload description.',
+      },
+      { status: 400 },
+    );
+  }
+
+  // 2. Per-IP rate limit
+  const clientIp = getClientIp(request.headers);
+  const rate = checkRateLimit(clientIp);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        fallback: true,
+        reason: 'rate_limited',
+        message: `Too many AI intake requests. Please wait ${rate.retryAfterSeconds}s or enter your workload manually below.`,
+      },
+      {
+        status: 429,
+        headers: { 'Retry-After': String(rate.retryAfterSeconds) },
+      },
+    );
+  }
+
+  // 3. Check whether AI intake is enabled and configured
+  const aiDisabled = process.env.DISABLE_AI_INTAKE === 'true';
+  const openaiKey = process.env.OPENAI_API_KEY?.trim();
+  const anthropicKey = process.env.ANTHROPIC_API_KEY?.trim();
+
+  if (aiDisabled || (!openaiKey && !anthropicKey)) {
+    return NextResponse.json(
+      {
+        fallback: true,
+        reason: 'ai_unavailable',
+        message:
+          'Plain-English AI intake is currently turned off on this deployment. Fill in your workload lines manually below.',
+      },
+      { status: 503 },
+    );
+  }
+
+  // 4. Hard daily spend cap ($5.00 / UTC day)
+  const reservation = reserveDailySpend(ESTIMATED_MAX_CALL_COST_USD);
+  if (!reservation.allowed) {
+    return NextResponse.json(
+      {
+        fallback: true,
+        reason: 'daily_cap_reached',
+        message:
+          'Our daily AI parsing budget ($5/day) has been reached. Please enter your workload manually below — the calculator still works 100% without AI.',
+        resetAtIso: reservation.resetAtIso,
+      },
+      { status: 429 },
+    );
+  }
+
+  // 5. Call provider with strict timeout
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), INTAKE_TIMEOUT_MS);
+
+  let providerResult: ProviderCallResult;
+  try {
+    providerResult = openaiKey
+      ? await callOpenAI(parsedRequest.data.description, openaiKey, controller.signal)
+      : await callAnthropic(
+          parsedRequest.data.description,
+          anthropicKey as string,
+          controller.signal,
+        );
+  } catch (err) {
+    clearTimeout(timeoutId);
+    // Refund reserved spend since the upstream call did not complete
+    reconcileDailySpend(ESTIMATED_MAX_CALL_COST_USD, 0);
+
+    const isTimeout = err instanceof Error && err.name === 'AbortError';
+    return NextResponse.json(
+      {
+        fallback: true,
+        reason: isTimeout ? 'ai_timeout' : 'ai_error',
+        message: isTimeout
+          ? 'The AI parser timed out after 10 seconds. Please enter your workload manually below.'
+          : 'Could not reach the AI parser right now. Please enter your workload manually below.',
+      },
+      { status: isTimeout ? 504 : 502 },
+    );
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
+  // 6. Reconcile actual token spend against reservation
+  reconcileDailySpend(ESTIMATED_MAX_CALL_COST_USD, providerResult.actualCostUsd);
+
+  // 7. Strictly validate LLM output against Zod schema
+  const validation = parseAndValidateIntakePayload(providerResult.rawText);
+  if (!validation.ok) {
+    return NextResponse.json(
+      {
+        fallback: true,
+        reason: 'invalid_ai_output',
+        message: validation.error,
+      },
+      { status: 502 },
+    );
+  }
+
+  return NextResponse.json({
+    ok: true,
+    data: validation.data,
+    meta: {
+      provider: providerResult.provider,
+      model: providerResult.model,
+    },
+  });
+}
