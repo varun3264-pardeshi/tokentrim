@@ -41,3 +41,17 @@ Unit tests for `calculateBaseMonthlyCost`, `calculateWorkloadLine`, `calculatePo
 | 8 | `aggregates portfolio totals and classifies CTA tier thresholds accurately` | Verifies multi-line portfolio aggregation, portfolio-level waterfall invariants, annualization (`monthlySavings * 12`), empty portfolio handling, and all three CTA tiers (`meterline_high_value >= $1,000/mo`, `standard`, `already_efficient < $50/mo`). |
 | 9 | `returns top-3 ranked eligible model options and a crisp recommendation reason` | Verifies `topThreeOptions` returns up to 3 eligible models sorted by ascending base monthly cost with `qualityTier`, `tradeOffNote`, and `savingsVsCurrent`, plus a human-readable `recommendationReason`. |
 | 10 | `validates unknown modelId and sanitizes invalid/out-of-range numeric inputs` | Verifies clear error throwing on unknown `modelId` and clamping of negative, `NaN`, `Infinity`, and out-of-range (`< 0` or `> 1`) numeric fields without producing `NaN` or negative costs. |
+
+### `tests/intake.test.ts`
+
+Unit tests for `parseAndValidateIntakePayload`, `IntakeRequestSchema`, `checkRateLimit`, `reserveDailySpend`, and `reconcileDailySpend` (`src/lib/intake/`).
+
+| # | Test Case | What It Covers |
+|---|-----------|----------------|
+| 1 | `parses valid multi-line LLM JSON output and deduplicates inferredFields` | Verifies valid multi-line extraction (support bot + nightly tagging job) and deduplication of `inferredFields` badges. |
+| 2 | `strips optional markdown json code fences before validating` | Confirms optional ```` ```json ... ``` ```` wrappers around valid JSON are stripped cleanly before parsing. |
+| 3 | `rejects unknown hallucinated modelId values with schema_mismatch` | Confirms hallucinated/unknown model IDs fail strict Zod enum validation instead of silently coercing. |
+| 4 | `rejects malformed JSON and empty LLM output cleanly` | Verifies `empty_output` and `invalid_json` fallback error codes with user-facing messages. |
+| 5 | `rejects out-of-range numeric fields and enforces request length cap` | Verifies rejection of `repeatedPrefixShare > 1` and enforces `INTAKE_MIN_INPUT_LENGTH` / `INTAKE_MAX_INPUT_LENGTH`. |
+| 6 | `enforces per-IP sliding-window rate limits` | Verifies requests 1–10 succeed, request 11 is blocked with `retryAfterSeconds > 0`, and other IPs remain unaffected. |
+| 7 | `enforces hard $5/day spend cap with reservation and reconciliation` | Verifies atomic pre-call spend reservation, blocking past `$5.00/UTC day`, reconciling actual cost downward, and UTC midnight reset. |
