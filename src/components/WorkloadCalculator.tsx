@@ -26,8 +26,10 @@ import type { PortfolioResult, WorkloadLine } from '@/lib/cost-engine';
 import {
   INTAKE_MAX_INPUT_LENGTH,
   INTAKE_MAX_LINES,
+  IntakeLineSchema,
 } from '@/lib/intake/schema';
 import type { InferredFieldKey, IntakeLine } from '@/lib/intake/schema';
+import { ResultsDashboard } from '@/components/ResultsDashboard';
 
 const STORAGE_KEY = 'tokentrim:workload:v1';
 
@@ -84,15 +86,6 @@ function createBlankLine(index: number): EditableWorkloadLine {
   };
 }
 
-function formatUsd(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: amount >= 100 ? 0 : 2,
-    maximumFractionDigits: amount >= 100 ? 0 : 2,
-  }).format(amount);
-}
-
 function InferredBadge() {
   return (
     <span className="ml-2 inline-flex items-center rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-300">
@@ -122,19 +115,16 @@ export function WorkloadCalculator() {
           setDescription(parsed.description);
         }
         if (Array.isArray(parsed.lines) && parsed.lines.length > 0) {
-          const validLines = parsed.lines.filter(
-            (line): line is EditableWorkloadLine =>
-              Boolean(line && typeof line.id === 'string' && getModelById(line.modelId)),
+          const validLines: EditableWorkloadLine[] = parsed.lines.flatMap(
+            (line) => {
+              if (!line || typeof line.id !== 'string') return [];
+              const checked = IntakeLineSchema.safeParse(line);
+              if (!checked.success) return [];
+              return [{ ...checked.data, id: line.id }];
+            },
           );
           if (validLines.length > 0) {
-            setLines(
-              validLines.map((line) => ({
-                ...line,
-                inferredFields: Array.isArray(line.inferredFields)
-                  ? line.inferredFields
-                  : [],
-              })),
-            );
+            setLines(validLines);
           }
         }
       }
@@ -750,81 +740,8 @@ export function WorkloadCalculator() {
         </div>
       </section>
 
-      {/* Deterministic Preview Summary (full visual results page lands on Day 3) */}
-      {portfolio && (
-        <section
-          aria-labelledby="preview-summary-heading"
-          className="rounded-2xl border border-emerald-500/30 bg-slate-900/80 p-6"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2
-              id="preview-summary-heading"
-              className="text-lg font-semibold text-white"
-            >
-              Deterministic Cost Breakdown Preview
-            </h2>
-            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
-              Zero AI used in math
-            </span>
-          </div>
-
-          <div className="mt-4 grid gap-4 sm:grid-cols-3">
-            <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-              <div className="text-xs uppercase tracking-wide text-slate-400">
-                Current monthly spend
-              </div>
-              <div className="mt-1 text-2xl font-semibold text-white">
-                {formatUsd(portfolio.currentMonthlyCost)}
-              </div>
-            </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-              <div className="text-xs uppercase tracking-wide text-slate-400">
-                Optimized monthly spend
-              </div>
-              <div className="mt-1 text-2xl font-semibold text-emerald-400">
-                {formatUsd(portfolio.optimizedMonthlyCost)}
-              </div>
-            </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-              <div className="text-xs uppercase tracking-wide text-slate-400">
-                Projected annual savings
-              </div>
-              <div className="mt-1 text-2xl font-semibold text-emerald-300">
-                {formatUsd(portfolio.annualSavings)}
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-5 space-y-2.5">
-            {portfolio.lines.map((res) => (
-              <div
-                key={res.line.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/50 px-4 py-3 text-sm"
-              >
-                <div>
-                  <div className="font-medium text-white">{res.line.name}</div>
-                  <div className="text-xs text-slate-400">
-                    {res.currentModel.name} →{' '}
-                    <span className="text-emerald-300">
-                      {res.recommendedModel.name}
-                    </span>{' '}
-                    • {res.recommendationReason}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="font-mono text-sm font-semibold text-emerald-300">
-                    Save {formatUsd(res.monthlySavings)}/mo
-                  </div>
-                  <div className="text-xs text-slate-500">
-                    {formatUsd(res.currentMonthlyCost)} →{' '}
-                    {formatUsd(res.optimizedMonthlyCost)}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {/* Full Deterministic Results Dashboard */}
+      {portfolio && <ResultsDashboard portfolio={portfolio} />}
     </div>
   );
 }
