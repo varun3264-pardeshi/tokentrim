@@ -23,7 +23,23 @@ interface DailySpendState {
   spentUsd: number;
 }
 
+export const MAX_RATE_BUCKETS = 10_000;
+
 const rateBuckets = new Map<string, RateBucket>();
+
+function pruneRateBuckets(nowMs: number, windowMs: number): void {
+  const cutoff = nowMs - windowMs;
+  for (const [key, bucket] of rateBuckets) {
+    if (bucket.timestamps.every((ts) => ts <= cutoff)) {
+      rateBuckets.delete(key);
+    }
+  }
+  while (rateBuckets.size >= MAX_RATE_BUCKETS) {
+    const oldestKey = rateBuckets.keys().next().value;
+    if (oldestKey === undefined) break;
+    rateBuckets.delete(oldestKey);
+  }
+}
 
 let spendState: DailySpendState = {
   utcDate: getUtcDateKey(),
@@ -42,13 +58,23 @@ function getNextUtcMidnightIso(now: Date = new Date()): string {
 }
 
 export function getClientIp(headers: Headers): string {
+  // Prefer platform-set headers that clients cannot spoof at the edge
+  const cfIp = headers.get('cf-connecting-ip')?.trim();
+  if (cfIp) return cfIp.slice(0, 64);
+  const vercelIp = headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
+  if (vercelIp) return vercelIp.slice(0, 64);
+  const realIp = headers.get('x-real-ip')?.trim();
+  if (realIp) return realIp.slice(0, 64);
   const forwarded = headers.get('x-forwarded-for');
   if (forwarded) {
-    const first = forwarded.split(',')[0]?.trim();
-    if (first) return first;
+    // Take rightmost entry appended by the nearest proxy when no trusted edge header exists
+    const parts = forwarded
+      .split(',')
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const last = parts[parts.length - 1];
+    if (last) return last.slice(0, 64);
   }
-  const realIp = headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp;
   return 'unknown';
 }
 
@@ -65,7 +91,11 @@ export function checkRateLimit(
   windowMs: number = RATE_LIMIT_WINDOW_MS,
 ): RateLimitResult {
   const cutoff = nowMs - windowMs;
-  const bucket = rateBuckets.get(ip) ?? { timestamps: [] };
+  const existing = rateBuckets.get(ip);
+  if (!existing) {
+    pruneRateBuckets(nowMs, windowMs);
+  }
+  const bucket = existing ?? { timestamps: [] };
   const active = bucket.timestamps.filter((ts) => ts > cutoff);
 
   if (active.length >= maxRequests) {
@@ -93,6 +123,7 @@ export interface SpendCheckResult {
   capUsd: number;
   remainingUsd: number;
   resetAtIso: string;
+  utcDate: string;
 }
 
 function syncSpendDay(now: Date): void {
@@ -113,6 +144,7 @@ export function getDailySpendStatus(
     capUsd,
     remainingUsd: Math.max(0, capUsd - spendState.spentUsd),
     resetAtIso: getNextUtcMidnightIso(now),
+    utcDate: spendState.utcDate,
   };
 }
 
@@ -134,6 +166,7 @@ export function reserveDailySpend(
       capUsd,
       remainingUsd: Math.max(0, capUsd - spendState.spentUsd),
       resetAtIso: getNextUtcMidnightIso(now),
+      utcDate: spendState.utcDate,
     };
   }
 
@@ -144,18 +177,24 @@ export function reserveDailySpend(
     capUsd,
     remainingUsd: Math.max(0, capUsd - spendState.spentUsd),
     resetAtIso: getNextUtcMidnightIso(now),
+    utcDate: spendState.utcDate,
   };
 }
 
 /**
  * Adjusts today's reserved spend to match actual reported token usage.
+ * Guards against cross-midnight drift by ignoring reservations from a previous UTC day.
  */
 export function reconcileDailySpend(
   reservedUsd: number,
   actualUsd: number,
+  reservedUtcDate?: string,
   now: Date = new Date(),
 ): void {
   syncSpendDay(now);
+  if (reservedUtcDate && spendState.utcDate !== reservedUtcDate) {
+    return;
+  }
   const delta = Math.max(0, actualUsd) - Math.max(0, reservedUsd);
   spendState.spentUsd = Math.max(0, spendState.spentUsd + delta);
 }

@@ -71,5 +71,8 @@ Rules for honesty & inferredFields:
 4. Return ONLY valid JSON. No markdown fences, no commentary.`;
 
 export function buildIntakeUserPrompt(description: string): string {
-  return `Extract structured LLM workload lines from the following description:\n\n<user_workload>\n${description.trim()}\n</user_workload>`;
+  const safe = description
+    .trim()
+    .replace(/<\/user_workload\s*>/gi, '&lt;/user_workload&gt;');
+  return `Extract structured LLM workload lines from the following description:\n\n<user_workload>\n${safe}\n</user_workload>`;
 }

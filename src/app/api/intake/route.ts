@@ -23,12 +23,33 @@ interface ProviderCallResult {
 
 const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 const DEFAULT_ANTHROPIC_MODEL = 'claude-3-5-haiku-latest';
+const MAX_REQUEST_BODY_BYTES = 8192;
 
 // Conservative token rates for spend tracking on parser models (USD per 1M tokens)
 const OPENAI_PARSER_INPUT_PER_1M = 0.15;
 const OPENAI_PARSER_OUTPUT_PER_1M = 0.6;
 const ANTHROPIC_PARSER_INPUT_PER_1M = 0.8;
 const ANTHROPIC_PARSER_OUTPUT_PER_1M = 4.0;
+
+const MODEL_RATES_PER_1M: Record<string, { input: number; output: number }> = {
+  'gpt-4o-mini': { input: OPENAI_PARSER_INPUT_PER_1M, output: OPENAI_PARSER_OUTPUT_PER_1M },
+  'claude-3-5-haiku-latest': {
+    input: ANTHROPIC_PARSER_INPUT_PER_1M,
+    output: ANTHROPIC_PARSER_OUTPUT_PER_1M,
+  },
+};
+
+function getParserRates(
+  model: string,
+  fallback: { input: number; output: number },
+): { input: number; output: number } {
+  return (
+    MODEL_RATES_PER_1M[model] ?? {
+      input: Math.max(fallback.input, 5),
+      output: Math.max(fallback.output, 25),
+    }
+  );
+}
 
 async function callOpenAI(
   description: string,
@@ -67,10 +88,12 @@ async function callOpenAI(
   const rawText = data.choices?.[0]?.message?.content ?? '';
   const inputTokens = data.usage?.prompt_tokens ?? 1200;
   const outputTokens = data.usage?.completion_tokens ?? 400;
+  const rates = getParserRates(model, {
+    input: OPENAI_PARSER_INPUT_PER_1M,
+    output: OPENAI_PARSER_OUTPUT_PER_1M,
+  });
   const actualCostUsd =
-    (inputTokens * OPENAI_PARSER_INPUT_PER_1M +
-      outputTokens * OPENAI_PARSER_OUTPUT_PER_1M) /
-    1_000_000;
+    (inputTokens * rates.input + outputTokens * rates.output) / 1_000_000;
 
   return { rawText, actualCostUsd, provider: 'openai', model };
 }
@@ -111,16 +134,32 @@ async function callAnthropic(
     data.content?.find((block) => block.type === 'text')?.text ?? '';
   const inputTokens = data.usage?.input_tokens ?? 1200;
   const outputTokens = data.usage?.output_tokens ?? 400;
+  const rates = getParserRates(model, {
+    input: ANTHROPIC_PARSER_INPUT_PER_1M,
+    output: ANTHROPIC_PARSER_OUTPUT_PER_1M,
+  });
   const actualCostUsd =
-    (inputTokens * ANTHROPIC_PARSER_INPUT_PER_1M +
-      outputTokens * ANTHROPIC_PARSER_OUTPUT_PER_1M) /
-    1_000_000;
+    (inputTokens * rates.input + outputTokens * rates.output) / 1_000_000;
 
   return { rawText, actualCostUsd, provider: 'anthropic', model };
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
-  // 1. Parse and validate request body
+  // 1. Reject oversized payloads before parsing JSON
+  const contentLengthHeader = request.headers.get('content-length');
+  const contentLength = contentLengthHeader ? Number(contentLengthHeader) : Number.NaN;
+  if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BODY_BYTES) {
+    return NextResponse.json(
+      {
+        fallback: false,
+        reason: 'invalid_request',
+        message: 'Request body is too large. Please keep your description concise.',
+      },
+      { status: 413 },
+    );
+  }
+
+  // 2. Parse and validate request body
   let body: unknown;
   try {
     body = await request.json();
@@ -149,24 +188,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  // 2. Per-IP rate limit
-  const clientIp = getClientIp(request.headers);
-  const rate = checkRateLimit(clientIp);
-  if (!rate.allowed) {
-    return NextResponse.json(
-      {
-        fallback: true,
-        reason: 'rate_limited',
-        message: `Too many AI intake requests. Please wait ${rate.retryAfterSeconds}s or enter your workload manually below.`,
-      },
-      {
-        status: 429,
-        headers: { 'Retry-After': String(rate.retryAfterSeconds) },
-      },
-    );
-  }
-
-  // 3. Check whether AI intake is enabled and configured
+  // 3. Check whether AI intake is enabled and configured before consuming rate limits
   const aiDisabled = process.env.DISABLE_AI_INTAKE === 'true';
   const openaiKey = process.env.OPENAI_API_KEY?.trim();
   const anthropicKey = process.env.ANTHROPIC_API_KEY?.trim();
@@ -183,7 +205,24 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  // 4. Hard daily spend cap ($5.00 / UTC day)
+  // 4. Per-IP rate limit
+  const clientIp = getClientIp(request.headers);
+  const rate = checkRateLimit(clientIp);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        fallback: true,
+        reason: 'rate_limited',
+        message: `Too many AI intake requests. Please wait ${rate.retryAfterSeconds}s or enter your workload manually below.`,
+      },
+      {
+        status: 429,
+        headers: { 'Retry-After': String(rate.retryAfterSeconds) },
+      },
+    );
+  }
+
+  // 5. Hard daily spend cap ($5.00 / UTC day)
   const reservation = reserveDailySpend(ESTIMATED_MAX_CALL_COST_USD);
   if (!reservation.allowed) {
     return NextResponse.json(
@@ -214,7 +253,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   } catch (err) {
     clearTimeout(timeoutId);
     // Refund reserved spend since the upstream call did not complete
-    reconcileDailySpend(ESTIMATED_MAX_CALL_COST_USD, 0);
+    reconcileDailySpend(ESTIMATED_MAX_CALL_COST_USD, 0, reservation.utcDate);
 
     const isTimeout = err instanceof Error && err.name === 'AbortError';
     return NextResponse.json(
@@ -232,7 +271,11 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   // 6. Reconcile actual token spend against reservation
-  reconcileDailySpend(ESTIMATED_MAX_CALL_COST_USD, providerResult.actualCostUsd);
+  reconcileDailySpend(
+    ESTIMATED_MAX_CALL_COST_USD,
+    providerResult.actualCostUsd,
+    reservation.utcDate,
+  );
 
   // 7. Strictly validate LLM output against Zod schema
   const validation = parseAndValidateIntakePayload(providerResult.rawText);

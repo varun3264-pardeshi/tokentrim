@@ -285,6 +285,14 @@ function buildRecommendationReason(
     return `Switch from ${currentModel.name} to ${recommendedModel.name} to cut base token spend by ${pct}% while meeting your "${qualityLabel}" requirement for ${taskLabel}.`;
   }
 
+  const currentMeetsRequirement =
+    ALLOWED_TIERS_BY_REQUIREMENT[qualityRequirement].includes(
+      currentModel.taskTiers[taskType],
+    );
+  if (!currentMeetsRequirement) {
+    return `Kept ${currentModel.name} because it is cheaper than all models meeting "${qualityLabel}" for ${taskLabel}; consider upgrading if quality is insufficient.`;
+  }
+
   const activeLevers: string[] = [];
   if (cachingSavings > 0) activeLevers.push('prompt caching');
   if (batchSavings > 0) activeLevers.push('batch pricing');
