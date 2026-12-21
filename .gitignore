@@ -35,6 +35,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# Local report storage fallback (never track PII/leads)
+.data/
+
 # OS / Misc
 .DS_Store
 *.pem
