@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import {
   ArrowRight,
   BarChart3,
@@ -9,11 +10,13 @@ import {
   CheckCircle2,
   GitBranch,
   Info,
+  Lock,
   Share2,
   ShieldCheck,
   Sparkles,
   TrendingDown,
 } from 'lucide-react';
+import { SaveReportPanel, type CtaIntent } from '@/components/SaveReportPanel';
 import {
   Bar,
   BarChart,
@@ -33,6 +36,7 @@ import type {
 
 interface ResultsDashboardProps {
   portfolio: PortfolioResult;
+  isPublicView?: boolean;
 }
 
 interface LeverMeta {
@@ -427,8 +431,12 @@ function WorkloadLineCard({ result }: { result: WorkloadLineResult }) {
   );
 }
 
-export function ResultsDashboard({ portfolio }: ResultsDashboardProps) {
-  const [ctaMessage, setCtaMessage] = useState<string | null>(null);
+export function ResultsDashboard({
+  portfolio,
+  isPublicView = false,
+}: ResultsDashboardProps) {
+  const [activeIntent, setActiveIntent] = useState<CtaIntent | null>(null);
+  const workloadLines = portfolio.lines.map((item) => item.line);
 
   const totalSavings = portfolio.monthlySavings;
   const selfServeSavings = Math.max(
@@ -482,10 +490,18 @@ export function ResultsDashboard({ portfolio }: ResultsDashboardProps) {
             pricing and a sequential, non-double-counting waterfall.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-200">
-          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-          Zero AI used in math
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {isPublicView && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-500/15 px-3 py-1 text-xs font-medium text-sky-200">
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              Shared public report — email &amp; company removed
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-200">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            Zero AI used in math
+          </span>
+        </div>
       </div>
 
       {/* 1. Headline Metrics */}
@@ -663,159 +679,174 @@ export function ResultsDashboard({ portfolio }: ResultsDashboardProps) {
         </div>
       </div>
 
-      {/* 5. Honest CTA Tier Block */}
-      {portfolio.ctaTier === 'meterline_high_value' && (
+      {/* 5. Public View CTA or Honest CTA Tier Block */}
+      {isPublicView ? (
         <aside
-          aria-labelledby="cta-heading"
-          className="rounded-2xl border border-orange-400/40 bg-gradient-to-br from-orange-950/40 via-slate-900 to-slate-950 p-6"
+          aria-labelledby="public-cta-heading"
+          className="rounded-2xl border border-emerald-400/30 bg-slate-950/80 p-6"
         >
-          <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-orange-400/40 bg-orange-500/15 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-orange-200">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                High-value committed capacity opportunity
-              </div>
               <h3
-                id="cta-heading"
-                className="mt-2 text-xl font-bold text-white"
+                id="public-cta-heading"
+                className="text-xl font-bold text-white"
               >
-                Unlock an extra{' '}
-                {formatUsd(portfolio.levers.committedCapacity)}/mo with
-                Meterline committed capacity
+                Want to model your own LLM workloads?
               </h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-200">
-                With {formatUsd(portfolio.monthlySavings)}/mo in total projected
-                savings ({formatUsd(portfolio.annualSavings)}/yr), your volume
-                qualifies for Meterline&apos;s flat 20% committed-capacity
-                discount on top of your self-serve optimizations. Lock in
-                reserved throughput and lower unit economics with a quick sizing
-                review.
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
+                Enter your models and token volumes to get a deterministic
+                breakdown across downgrades, prompt caching, batch pricing,
+                smart routing, and committed capacity.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                setCtaMessage(
-                  'Meterline call booking and lead capture connect on Day 4. Your calculation summary is ready to share.',
-                )
-              }
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-orange-400 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-orange-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+            <Link
+              href="/"
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
             >
-              <Calendar className="h-4 w-4" aria-hidden="true" />
-              Book a Meterline capacity call
-            </button>
+              Run your own estimate
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
-          {ctaMessage && (
-            <p
-              role="status"
-              className="mt-4 flex items-center gap-2 rounded-lg border border-orange-400/30 bg-orange-500/10 px-3.5 py-2 text-xs text-orange-100"
-            >
-              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {ctaMessage}
-            </p>
-          )}
         </aside>
-      )}
+      ) : (
+        <>
+          {portfolio.ctaTier === 'meterline_high_value' && (
+            <aside
+              aria-labelledby="cta-heading"
+              className="rounded-2xl border border-orange-400/40 bg-gradient-to-br from-orange-950/40 via-slate-900 to-slate-950 p-6"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="max-w-2xl">
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-orange-400/40 bg-orange-500/15 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-orange-200">
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    High-value committed capacity opportunity
+                  </div>
+                  <h3
+                    id="cta-heading"
+                    className="mt-2 text-xl font-bold text-white"
+                  >
+                    Unlock an extra{' '}
+                    {formatUsd(portfolio.levers.committedCapacity)}/mo with
+                    Meterline committed capacity
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-200">
+                    With {formatUsd(portfolio.monthlySavings)}/mo in total
+                    projected savings ({formatUsd(portfolio.annualSavings)}/yr),
+                    your volume qualifies for Meterline&apos;s flat 20%
+                    committed-capacity discount on top of your self-serve
+                    optimizations. Lock in reserved throughput and lower unit
+                    economics with a quick sizing review.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveIntent('meterline_call')}
+                  className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-orange-400 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-orange-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+                >
+                  <Calendar className="h-4 w-4" aria-hidden="true" />
+                  Book a Meterline capacity call
+                </button>
+              </div>
+              {activeIntent === 'meterline_call' && (
+                <SaveReportPanel
+                  lines={workloadLines}
+                  ctaIntent="meterline_call"
+                  onClose={() => setActiveIntent(null)}
+                />
+              )}
+            </aside>
+          )}
 
-      {portfolio.ctaTier === 'already_efficient' && (
-        <aside
-          aria-labelledby="cta-heading"
-          className="rounded-2xl border border-emerald-400/30 bg-slate-950/70 p-6"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-emerald-200">
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Already efficient
+          {portfolio.ctaTier === 'already_efficient' && (
+            <aside
+              aria-labelledby="cta-heading"
+              className="rounded-2xl border border-emerald-400/30 bg-slate-950/70 p-6"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="max-w-2xl">
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-emerald-200">
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Already efficient
+                  </div>
+                  <h3
+                    id="cta-heading"
+                    className="mt-2 text-xl font-bold text-white"
+                  >
+                    Your setup is already running efficiently
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                    Projected savings are under $50/month (
+                    {formatUsd(portfolio.monthlySavings)}/mo), so we won&apos;t
+                    invent artificial optimizations or pitch a
+                    committed-capacity contract you don&apos;t need. Provider
+                    prices drop regularly—we can let you know when cheaper
+                    eligible models land.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveIntent('price_drop_alert')}
+                  className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-5 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                >
+                  <Bell className="h-4 w-4" aria-hidden="true" />
+                  Notify me when prices drop for my stack
+                </button>
               </div>
-              <h3
-                id="cta-heading"
-                className="mt-2 text-xl font-bold text-white"
-              >
-                Your setup is already running efficiently
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-300">
-                Projected savings are under $50/month (
-                {formatUsd(portfolio.monthlySavings)}/mo), so we won&apos;t
-                invent artificial optimizations or pitch a committed-capacity
-                contract you don&apos;t need. Provider prices drop regularly—we
-                can let you know when cheaper eligible models land.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                setCtaMessage(
-                  'Price-drop alerts connect on Day 4. Check back anytime as we refresh the model catalog.',
-                )
-              }
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-5 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-            >
-              <Bell className="h-4 w-4" aria-hidden="true" />
-              Notify me when prices drop for my stack
-            </button>
-          </div>
-          {ctaMessage && (
-            <p
-              role="status"
-              className="mt-4 flex items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-100"
-            >
-              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {ctaMessage}
-            </p>
+              {activeIntent === 'price_drop_alert' && (
+                <SaveReportPanel
+                  lines={workloadLines}
+                  ctaIntent="price_drop_alert"
+                  onClose={() => setActiveIntent(null)}
+                />
+              )}
+            </aside>
           )}
-        </aside>
-      )}
 
-      {portfolio.ctaTier === 'standard' && (
-        <aside
-          aria-labelledby="cta-heading"
-          className="rounded-2xl border border-slate-700 bg-slate-950/70 p-6"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-500/15 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-sky-200">
-                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Actionable self-serve savings
+          {portfolio.ctaTier === 'standard' && (
+            <aside
+              aria-labelledby="cta-heading"
+              className="rounded-2xl border border-slate-700 bg-slate-950/70 p-6"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="max-w-2xl">
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-500/15 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-sky-200">
+                    <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Actionable self-serve savings
+                  </div>
+                  <h3
+                    id="cta-heading"
+                    className="mt-2 text-xl font-bold text-white"
+                  >
+                    Save or share this {formatUsd(portfolio.monthlySavings)}/mo
+                    savings breakdown
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                    You can capture {formatUsd(selfServeSavings)}/mo immediately
+                    with self-serve changes. As your usage grows, Meterline
+                    committed capacity can also add an extra 20% off
+                    post-routing spend (currently{' '}
+                    {formatUsd(portfolio.levers.committedCapacity)}/mo).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveIntent('save_report')}
+                  className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                >
+                  <Share2 className="h-4 w-4" aria-hidden="true" />
+                  Save / share report
+                </button>
               </div>
-              <h3
-                id="cta-heading"
-                className="mt-2 text-xl font-bold text-white"
-              >
-                Save or share this {formatUsd(portfolio.monthlySavings)}/mo
-                savings breakdown
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-300">
-                You can capture {formatUsd(selfServeSavings)}/mo immediately
-                with self-serve changes. As your usage grows, Meterline
-                committed capacity can also add an extra 20% off post-routing
-                spend (currently{' '}
-                {formatUsd(portfolio.levers.committedCapacity)}/mo).
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                setCtaMessage(
-                  'Shareable report links and email capture connect on Day 4.',
-                )
-              }
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
-            >
-              <Share2 className="h-4 w-4" aria-hidden="true" />
-              Save / share report
-            </button>
-          </div>
-          {ctaMessage && (
-            <p
-              role="status"
-              className="mt-4 flex items-center gap-2 rounded-lg border border-sky-400/30 bg-sky-500/10 px-3.5 py-2 text-xs text-sky-100"
-            >
-              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {ctaMessage}
-            </p>
+              {activeIntent === 'save_report' && (
+                <SaveReportPanel
+                  lines={workloadLines}
+                  ctaIntent="save_report"
+                  onClose={() => setActiveIntent(null)}
+                />
+              )}
+            </aside>
           )}
-        </aside>
+        </>
       )}
     </section>
   );
