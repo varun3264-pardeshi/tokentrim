@@ -55,3 +55,17 @@ Unit tests for `parseAndValidateIntakePayload`, `IntakeRequestSchema`, `checkRat
 | 5 | `rejects out-of-range numeric fields and enforces request length cap` | Verifies rejection of `repeatedPrefixShare > 1` and enforces `INTAKE_MIN_INPUT_LENGTH` / `INTAKE_MAX_INPUT_LENGTH`. |
 | 6 | `enforces per-IP sliding-window rate limits` | Verifies requests 1–10 succeed, request 11 is blocked with `retryAfterSeconds > 0`, and other IPs remain unaffected. |
 | 7 | `enforces hard $5/day spend cap with reservation and reconciliation` | Verifies atomic pre-call spend reservation, blocking past `$5.00/UTC day`, reconciling actual cost downward, and UTC midnight reset. |
+| 8 | `ignores cross-midnight spend reconciliation from a previous UTC day and escapes closing delimiter tags` | Verifies late refunds from a prior UTC day do not reduce the new day's spend budget, confirms edge IP header precedence (`cf-connecting-ip`, rightmost `x-forwarded-for`), and verifies `</user_workload>` tag escaping. |
+
+### `tests/reports.test.ts`
+
+Unit & route-handler tests for `POST /api/reports`, `GET /api/reports/[id]`, `CreateReportRequestSchema`, `toPublicReport`, `isValidReportId`, `saveReport`/`getPublicReportById`, and `sendReportEmail` (`src/lib/reports/`).
+
+| # | Test Case | What It Covers |
+|---|-----------|----------------|
+| 1 | `recomputes portfolio savings server-side and ignores spoofed client totals` | Submits spoofed `monthlySavings`/`annualSavings` to `POST /api/reports` and proves persisted savings match `calculatePortfolio(lines)` recomputed server-side. |
+| 2 | `strictly strips email, companyName, role, and spend band in toPublicReport and GET /api/reports/[id]` | Verifies neither `toPublicReport()` nor `GET /api/reports/[id]` ever exposes private lead-capture fields (`email`, `companyName`, `role`, `monthlySpendBand`). |
+| 3 | `rejects invalid request payloads and oversized Content-Length headers` | Confirms empty `lines`, invalid emails, hallucinated `modelId`s fail strict Zod validation and payloads exceeding 16 KB return `413`. |
+| 4 | `saves, reads, and returns null/404 for missing reports` | Verifies round-trip persistence via the in-memory store fallback and clean `null`/`404` responses for unknown IDs. |
+| 5 | `validates report ID format strictly and rejects traversal/short IDs with 404` | Tests `isValidReportId` against valid URL-safe IDs, short IDs, overly long IDs, spaces, and path-traversal attempts. |
+| 6 | `returns email_not_configured cleanly when Resend environment variables are absent` | Verifies `sendReportEmail()` degrades cleanly with `{ sent: false, reason: 'email_not_configured' }` without throwing or leaking secrets. |
