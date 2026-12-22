@@ -69,7 +69,7 @@ npm test
 - `BUILD_LOG.md` — Daily engineering log across all 5 distinct commit days.
 - `PRICING_SOURCES.md` & `MODEL_TIERS.md` — Cited per-1M-token rates and task quality tier classifications.
 - `PROMPTS.md` — Intake system/user prompts, schema constraints, and failure handling.
-- `TESTS.md` — Automated Vitest suite index covering cost math, intake guards, report privacy, and CSV import.
+- `TESTS.md` — Automated Vitest suite index (34 tests) covering cost math, intake guards, report privacy, CSV import, and Live Spot-Check.
 - `GTM.md`, `UNIT_ECONOMICS.md`, `METRICS.md`, `CUSTOMER_CONVERSATIONS.md` — Entrepreneurial strategy and real interview notes.
 - `LANDING_COPY.md` — Hero copy, clearly labeled illustrative social proof, and architecture-grounded FAQs.
 - `LAUNCH_POST.md` — Ready-to-publish launch drafts (Show HN, 5-tweet X thread, Product Hunt maker comment) plus notes on our **Usage CSV Import** and **Live Spot-Check** bonus features.

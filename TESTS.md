@@ -1,6 +1,6 @@
 # TokenTrim Test Suite
 
-This document lists the automated unit tests covering the deterministic cost calculation engine (`src/lib/cost-engine/`).
+This document lists all 5 automated Vitest test suites (34 tests total) covering the deterministic cost calculation engine (`cost-engine`), plain-English intake validation and guards (`intake`), lead capture and PII stripping (`reports`), Usage CSV import (`csv-import`), and Live Spot-Check (`spot-check`).
 
 ## How to Run Tests
 
