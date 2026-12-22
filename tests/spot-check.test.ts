@@ -93,6 +93,7 @@ describe('live spot-check schema, rate limiter & API guards', () => {
   });
 
   it('rejects oversized payloads with HTTP 413 before parsing JSON', async () => {
+    process.env.OPENAI_API_KEY = 'dummy-key-never-called';
     const oversized = new Request('http://localhost:3000/api/spot-check', {
       method: 'POST',
       headers: {

@@ -4,15 +4,23 @@ import "./globals.css";
 function resolveMetadataBase(): URL {
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
   if (configured && /^https?:\/\//i.test(configured)) {
-    return new URL(configured);
+    try {
+      return new URL(configured);
+    } catch {
+      // fall through
+    }
   }
   const vercelUrl =
     process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() ||
     process.env.VERCEL_URL?.trim();
   if (vercelUrl) {
-    return new URL(
-      `https://${vercelUrl.replace(/^https?:\/\//i, "").replace(/\/+$/, "")}`,
-    );
+    try {
+      return new URL(
+        `https://${vercelUrl.replace(/^https?:\/\//i, "").replace(/\/+$/, "")}`,
+      );
+    } catch {
+      // fall through
+    }
   }
   return new URL("http://localhost:3000");
 }

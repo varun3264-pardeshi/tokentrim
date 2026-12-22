@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -61,6 +61,13 @@ export function LiveSpotCheck({ lines }: LiveSpotCheckProps) {
 
   const selected =
     lines.find((item) => item.line.id === selectedLineId) ?? lines[0];
+
+  const currentModelId = selected?.currentModel.id ?? '';
+  const recommendedModelId = selected?.recommendedModel.id ?? '';
+
+  useEffect(() => {
+    setComparison(null);
+  }, [currentModelId, recommendedModelId]);
 
   if (!selected) return null;
 
@@ -310,12 +317,13 @@ export function LiveSpotCheck({ lines }: LiveSpotCheckProps) {
                   </div>
                   <div className="text-right text-xs text-slate-300">
                     <div className="font-mono text-emerald-300">
-                      {formatUsd(
-                        side.estimatedCostPer1kUsd > 0
-                          ? side.estimatedCostPer1kUsd
-                          : fallbackCostPer1k,
-                      )}{' '}
-                      / 1k calls
+                      {side.error
+                        ? '—'
+                        : `${formatUsd(
+                            side.estimatedCostPer1kUsd > 0
+                              ? side.estimatedCostPer1kUsd
+                              : fallbackCostPer1k,
+                          )} / 1k calls`}
                     </div>
                     <div className="mt-0.5 inline-flex items-center gap-1 font-mono text-[11px] text-slate-400">
                       <Clock className="h-3 w-3" aria-hidden="true" />
