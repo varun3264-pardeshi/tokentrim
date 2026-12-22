@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Sparkles,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import {
   getModelById,
@@ -30,6 +31,7 @@ import {
 } from '@/lib/intake/schema';
 import type { InferredFieldKey, IntakeLine } from '@/lib/intake/schema';
 import { ResultsDashboard } from '@/components/ResultsDashboard';
+import { CSV_MAX_BYTES, parseUsageCsv, SAMPLE_USAGE_CSV } from '@/lib/import';
 
 const STORAGE_KEY = 'tokentrim:workload:v1';
 
@@ -104,6 +106,11 @@ export function WorkloadCalculator() {
     text: string;
   } | null>(null);
   const [showSummary, setShowSummary] = useState(false);
+  const [csvNotice, setCsvNotice] = useState<{
+    tone: 'success' | 'warning';
+    text: string;
+  } | null>(null);
+  const csvInputRef = useRef<HTMLInputElement | null>(null);
 
   // Restore saved state from localStorage once on mount
   useEffect(() => {
@@ -195,11 +202,56 @@ export function WorkloadCalculator() {
     setDescription('');
     setLines([createBlankLine(1)]);
     setIntakeNotice(null);
+    setCsvNotice(null);
     setShowSummary(false);
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {
       // ignore
+    }
+  }
+
+  function applyCsvImport(rawCsv: string) {
+    setShowSummary(false);
+    const result = parseUsageCsv(rawCsv);
+    if (!result.ok) {
+      setCsvNotice({ tone: 'warning', text: result.error });
+      return;
+    }
+
+    const imported: EditableWorkloadLine[] = result.lines.map((line) => ({
+      ...line,
+      inferredFields: ['taskType', 'qualityRequirement'],
+    }));
+    setLines(imported);
+    setCsvNotice({
+      tone: 'success',
+      text: `${result.mappedNote} Review task type and quality requirement on each line before calculating.`,
+    });
+  }
+
+  async function handleCsvFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    // Clear value so re-uploading the same file triggers onChange again
+    e.target.value = '';
+    if (!file) return;
+
+    if (file.size > CSV_MAX_BYTES) {
+      setCsvNotice({
+        tone: 'warning',
+        text: `CSV file exceeds the ${Math.round(CSV_MAX_BYTES / 1024)} KB limit.`,
+      });
+      return;
+    }
+
+    try {
+      const text = await file.text();
+      applyCsvImport(text);
+    } catch {
+      setCsvNotice({
+        tone: 'warning',
+        text: 'Could not read the selected CSV file. Please try again.',
+      });
     }
   }
 
@@ -394,7 +446,30 @@ export function WorkloadCalculator() {
               Auto-saved in your browser across page reloads. No login required.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={csvInputRef}
+              type="file"
+              accept=".csv,text/csv"
+              onChange={handleCsvFileChange}
+              className="sr-only"
+              aria-label="Import usage CSV file"
+            />
+            <button
+              type="button"
+              onClick={() => csvInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-sky-200 transition hover:bg-sky-500/20 focus:outline-none focus:ring-2 focus:ring-sky-400"
+            >
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+              Import Usage CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => applyCsvImport(SAMPLE_USAGE_CSV)}
+              className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white focus:outline-none focus:ring-2 focus:ring-sky-400"
+            >
+              Load sample CSV
+            </button>
             <button
               type="button"
               onClick={resetAll}
@@ -414,6 +489,30 @@ export function WorkloadCalculator() {
             </button>
           </div>
         </div>
+
+        {csvNotice && (
+          <div
+            role="status"
+            className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs ${
+              csvNotice.tone === 'success'
+                ? 'border-sky-500/30 bg-sky-500/10 text-sky-100'
+                : 'border-amber-500/30 bg-amber-500/10 text-amber-200'
+            }`}
+          >
+            {csvNotice.tone === 'success' ? (
+              <CheckCircle2
+                className="mt-0.5 h-4 w-4 shrink-0 text-sky-300"
+                aria-hidden="true"
+              />
+            ) : (
+              <AlertTriangle
+                className="mt-0.5 h-4 w-4 shrink-0 text-amber-300"
+                aria-hidden="true"
+              />
+            )}
+            <span>{csvNotice.text}</span>
+          </div>
+        )}
 
         {lines.map((line, index) => {
           const currentModel = getModelById(line.modelId);
