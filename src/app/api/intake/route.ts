@@ -17,12 +17,13 @@ export const runtime = 'nodejs';
 interface ProviderCallResult {
   rawText: string;
   actualCostUsd: number;
-  provider: 'openai' | 'anthropic';
+  provider: 'openai' | 'anthropic' | 'google';
   model: string;
 }
 
 const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 const DEFAULT_ANTHROPIC_MODEL = 'claude-3-5-haiku-latest';
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 const MAX_REQUEST_BODY_BYTES = 8192;
 
 // Conservative token rates for spend tracking on parser models (USD per 1M tokens)
@@ -30,12 +31,22 @@ const OPENAI_PARSER_INPUT_PER_1M = 0.15;
 const OPENAI_PARSER_OUTPUT_PER_1M = 0.6;
 const ANTHROPIC_PARSER_INPUT_PER_1M = 0.8;
 const ANTHROPIC_PARSER_OUTPUT_PER_1M = 4.0;
+const GEMINI_PARSER_INPUT_PER_1M = 0.3;
+const GEMINI_PARSER_OUTPUT_PER_1M = 2.5;
 
 const MODEL_RATES_PER_1M: Record<string, { input: number; output: number }> = {
   'gpt-4o-mini': { input: OPENAI_PARSER_INPUT_PER_1M, output: OPENAI_PARSER_OUTPUT_PER_1M },
   'claude-3-5-haiku-latest': {
     input: ANTHROPIC_PARSER_INPUT_PER_1M,
     output: ANTHROPIC_PARSER_OUTPUT_PER_1M,
+  },
+  'gemini-2.5-flash': {
+    input: GEMINI_PARSER_INPUT_PER_1M,
+    output: GEMINI_PARSER_OUTPUT_PER_1M,
+  },
+  'gemini-2.5-flash-lite': {
+    input: 0.1,
+    output: 0.4,
   },
 };
 
@@ -144,13 +155,81 @@ async function callAnthropic(
   return { rawText, actualCostUsd, provider: 'anthropic', model };
 }
 
+async function callGemini(
+  description: string,
+  apiKey: string,
+  signal: AbortSignal,
+): Promise<ProviderCallResult> {
+  const model = process.env.INTAKE_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
+    body: JSON.stringify({
+      systemInstruction: {
+        parts: [{ text: INTAKE_SYSTEM_PROMPT }],
+      },
+      contents: [
+        {
+          role: 'user',
+          parts: [{ text: buildIntakeUserPrompt(description) }],
+        },
+      ],
+      generationConfig: {
+        temperature: 0,
+        maxOutputTokens: 1200,
+        responseMimeType: 'application/json',
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Gemini API responded with status ${response.status}`);
+  }
+
+  const data = (await response.json()) as {
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string }> };
+    }>;
+    usageMetadata?: {
+      promptTokenCount?: number;
+      candidatesTokenCount?: number;
+    };
+  };
+
+  const rawText =
+    data.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text ?? '')
+      .join('') ?? '';
+  const inputTokens = data.usageMetadata?.promptTokenCount ?? 1200;
+  const outputTokens = data.usageMetadata?.candidatesTokenCount ?? 400;
+  const rates = getParserRates(model, {
+    input: GEMINI_PARSER_INPUT_PER_1M,
+    output: GEMINI_PARSER_OUTPUT_PER_1M,
+  });
+  const actualCostUsd =
+    (inputTokens * rates.input + outputTokens * rates.output) / 1_000_000;
+
+  return { rawText, actualCostUsd, provider: 'google', model };
+}
+
 export async function POST(request: Request): Promise<NextResponse> {
   // 1. Check whether AI intake is enabled and configured BEFORE consuming rate limits or buffering body
   const aiDisabled = process.env.DISABLE_AI_INTAKE === 'true';
-  const openaiKey = process.env.OPENAI_API_KEY?.trim();
+  const rawOpenaiKey = process.env.OPENAI_API_KEY?.trim();
   const anthropicKey = process.env.ANTHROPIC_API_KEY?.trim();
+  // Also auto-detect if a Google AI Studio key (AIza...) was pasted into OPENAI_API_KEY
+  const geminiKey =
+    process.env.GEMINI_API_KEY?.trim() ||
+    process.env.GOOGLE_API_KEY?.trim() ||
+    (rawOpenaiKey?.startsWith('AIza') ? rawOpenaiKey : undefined);
+  const openaiKey = rawOpenaiKey?.startsWith('AIza') ? undefined : rawOpenaiKey;
 
-  if (aiDisabled || (!openaiKey && !anthropicKey)) {
+  if (aiDisabled || (!openaiKey && !anthropicKey && !geminiKey)) {
     return NextResponse.json(
       {
         fallback: true,
@@ -255,11 +334,13 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     providerResult = openaiKey
       ? await callOpenAI(parsedRequest.data.description, openaiKey, controller.signal)
-      : await callAnthropic(
-          parsedRequest.data.description,
-          anthropicKey as string,
-          controller.signal,
-        );
+      : geminiKey
+        ? await callGemini(parsedRequest.data.description, geminiKey, controller.signal)
+        : await callAnthropic(
+            parsedRequest.data.description,
+            anthropicKey as string,
+            controller.signal,
+          );
   } catch (err) {
     clearTimeout(timeoutId);
     // Refund reserved spend since the upstream call did not complete

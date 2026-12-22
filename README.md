@@ -44,6 +44,7 @@ npm test
 
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
+| `GEMINI_API_KEY` | Optional | — | Enables plain-English intake (`gemini-2.5-flash`) & Live Spot-Check via Google Gemini (`GOOGLE_API_KEY` alias also supported). |
 | `OPENAI_API_KEY` | Optional | — | Enables plain-English intake parsing via OpenAI (`POST /api/intake`). |
 | `ANTHROPIC_API_KEY` | Optional | — | Fallback AI intake provider when `OPENAI_API_KEY` is unset. |
 | `INTAKE_MODEL` | Optional | `gpt-4o-mini` / `claude-3-5-haiku-latest` | Overrides the parser model; unpriced overrides fall back to conservative `$5/$25` per 1M spend tracking. |

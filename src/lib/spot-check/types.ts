@@ -31,7 +31,7 @@ export type SpotCheckRequest = z.infer<typeof SpotCheckRequestSchema>;
 export interface SpotCheckSideResult {
   requestedModelId: string;
   executedModel: string;
-  provider: 'openai' | 'anthropic';
+  provider: 'openai' | 'anthropic' | 'google';
   text: string | null;
   latencyMs: number;
   inputTokens: number;
