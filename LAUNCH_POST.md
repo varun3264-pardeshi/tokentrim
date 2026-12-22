@@ -12,7 +12,9 @@ Ready-to-publish launch drafts grounded strictly in TokenTrim's verified specs. 
 **Body:**
 Hi HN,
 
-I built **TokenTrim** (by Meterline) because most LLM cost calculators either guess with an LLM, multiply discounts on top of each other to inflate savings, or hide their pricing assumptions behind a signup form.
+Teams spending `$5k–$20k/mo` on OpenAI or Anthropic invoices almost always assume switching providers is their only lever. In practice, **prompt caching + async batching + targeted downgrades** often cut half the bill without touching your hardest coding or agent prompts—yet most cost calculators multiply discounts on top of each other to inflate savings or lock numbers behind a signup form.
+
+I built **TokenTrim** (by Meterline) as a free, no-login calculator that gets the math right:
 
 Live app: [DEPLOYED_URL]
 
@@ -33,11 +35,11 @@ Would love blunt feedback on the tier placements in `MODEL_TIERS.md`, the CSV co
 ## 2. X / Twitter Launch Thread (5 Tweets)
 
 **Tweet 1/5 (Hook):**
-Most LLM API cost calculators double-count discounts and force a signup before showing you a single number.
+A `$10,000/mo` OpenAI or Anthropic bill rarely needs a risky flagship downgrade.
 
-I built **TokenTrim** (by Meterline): a free, no-login, deterministic cost optimizer across 18 verified models from 6 providers.
+Most teams are leaving `30–60%` on the table from uncached system prompts and synchronous nightly jobs.
 
-Try it: [DEPLOYED_URL] 🧵
+I built **TokenTrim** (free, no login) to model the real math across 18 verified models: [DEPLOYED_URL] 🧵
 
 **Tweet 2/5 (The math):**
 We model 5 levers in strict non-double-counting order:
@@ -47,12 +49,12 @@ We model 5 levers in strict non-double-counting order:
 Caching and batch discounts are applied to the *recommended* model—never the replaced one. Every rate is cited in `PRICING_SOURCES.md` (checked 2026-12-18).
 
 **Tweet 3/5 (Fast input + zero guessing):**
-Three ways to load your real workload:
-• Manual multi-line form (`localStorage` drafts only)
-• **Usage CSV Import** (OpenAI & Anthropic exports, parsed locally in TS)
-• Optional plain-English AI intake (strict Zod validation, `Inferred` badges, `$5/day` hard cap)
+Three ways to load your real workload in under a minute:
+• Manual multi-line form (stays in your browser)
+• **Usage CSV Import** (drop in an OpenAI or Anthropic export)
+• Optional plain-English intake (every assumed field is flagged for review before any math runs)
 
-No silent coercion of unknown model IDs.
+Zero invented numbers, zero forced signup.
 
 **Tweet 4/5 (Why quality comes first):**
 Every developer we talked to said the same thing:

@@ -38,7 +38,7 @@ npm test
 
 1. Push the repository to GitHub and import it into Vercel (Framework Preset: **Next.js**).
 2. Add the optional environment variables from the table below in **Project Settings → Environment Variables**.
-3. Deploy — `next build` serves both static pages and Node.js App Router API routes (`/api/intake`, `/api/reports`, `/api/reports/[id]`, `/r/[id]`, and `/r/[id]/opengraph-image`).
+3. Deploy — `next build` serves both static pages and Node.js App Router API routes (`/api/intake`, `/api/reports`, `/api/reports/[id]`, `/api/spot-check`, `/r/[id]`, and `/r/[id]/opengraph-image`).
 
 ## Environment Variables
 
@@ -48,12 +48,34 @@ npm test
 | `ANTHROPIC_API_KEY` | Optional | — | Fallback AI intake provider when `OPENAI_API_KEY` is unset. |
 | `INTAKE_MODEL` | Optional | `gpt-4o-mini` / `claude-3-5-haiku-latest` | Overrides the parser model; unpriced overrides fall back to conservative `$5/$25` per 1M spend tracking. |
 | `DISABLE_AI_INTAKE` | Optional | `false` | Set to `true` to force manual-only mode (`503 ai_unavailable`) without consuming rate-limit buckets. |
+| `TRUST_CLOUDFLARE_HEADERS` | Optional | `false` | Set to `true` only when deployed behind Cloudflare so `cf-connecting-ip` is trusted for rate limiting. |
 | `SUPABASE_URL` | Optional | — | Supabase project URL for persistent report storage (`src/lib/reports/store.ts`). |
 | `SUPABASE_SERVICE_ROLE_KEY` | Optional | — | Server-only service role key used exclusively in Node.js API routes (never exposed to clients). |
 | `SUPABASE_REPORTS_TABLE` | Optional | `tokentrim_reports` | Table name validated against `/^[A-Za-z0-9_]+$/` before interpolating into REST URLs. |
 | `RESEND_API_KEY` | Optional | — | Enables transactional report emails via Resend REST API (`src/lib/reports/email.ts`). |
 | `RESEND_FROM_EMAIL` | Optional | — | Verified sender address required alongside `RESEND_API_KEY`. |
 | `NEXT_PUBLIC_SITE_URL` | Optional | Vercel URL / `localhost` | Trusted canonical base URL for emailed `/r/[id]` share links (prevents `Host`-header spoofing). |
+
+### Optional Supabase Table Schema (60-second setup)
+
+Run this SQL in the Supabase SQL Editor when enabling durable multi-instance storage for `POST /api/reports` and `/r/[id]`:
+
+```sql
+create table if not exists public.tokentrim_reports (
+  id text primary key,
+  created_at timestamptz not null default now(),
+  cta_intent text not null,
+  monthly_spend_band text,
+  portfolio jsonb not null,
+  email text,
+  company_name text,
+  role text
+);
+
+alter table public.tokentrim_reports enable row level security;
+```
+
+*(With RLS enabled and no public policies, only the server-side `SUPABASE_SERVICE_ROLE_KEY` can read or write rows — keeping `email`, `company_name`, and `role` private.)*
 
 ## Decisions (5 Key Trade-Offs)
 

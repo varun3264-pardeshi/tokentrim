@@ -2,6 +2,8 @@
 
 This document defines the quality tier (`frontier`, `strong`, `fast`) of all 18 models in TokenTrim across six workload task types (`chat`, `classification_extraction`, `summarisation`, `code_generation`, `rag_qa`, `agentic_multistep`). Every placement matches `taskTiers` in `src/lib/catalog/models.ts` 1-to-1.
 
+> **Scope & Context-Cliff Note:** Pricing paired with these tiers (`PRICING_SOURCES.md`) reflects **standard short-context API tiers** (`<100K–272K` input tokens depending on provider); long-context surcharges apply above those thresholds. DeepSeek off-peak scheduling is modeled under `batchDiscount` for async jobs. All task-level tier placements below are **explicit engineering judgment calls** grounded in the linked public benchmarks and vendor model cards—always run your own evals or Live Spot-Check before switching production traffic.
+
 ## Tier Definitions
 
 - **`frontier`**: Top-of-leaderboard capability for high-stakes reasoning, complex code synthesis, nuanced multi-step tool use, and minimal hallucination under ambiguous instructions.

@@ -1,6 +1,8 @@
 # TokenTrim Pricing Sources
 
-All per-1M-token rates below were verified against official provider pricing documentation on **2026-12-18** and match `src/lib/catalog/models.ts` 1-to-1. Standard short-context paid-tier rates are used as the baseline; long-context surcharges and priority/fast-lane multipliers are noted where applicable.
+All per-1M-token rates below were verified against official provider pricing documentation on **2026-12-18** and match `src/lib/catalog/models.ts` 1-to-1.
+
+> **Scope & Context-Cliff Note:** Rates below reflect **standard short-context paid-tier API pricing** (`<100K–272K` input tokens depending on provider). Long-context surcharges, priority/fast-lane multipliers, explicit cache storage fees, and negotiated enterprise discounts can increase or decrease real invoices above those thresholds. DeepSeek's off-peak scheduling window (50% off peak rates) is modeled under `batchDiscount` for asynchronous deferrable jobs. All tier classifications (`MODEL_TIERS.md`) are transparent engineering judgment calls backed by the linked sources.
 
 ## OpenAI
 - GPT-6.3 Astra (`gpt-6.3-astra`): input $8.00 / output $40.00 per 1M tokens — https://openai.com/api/pricing/ — checked 2026-12-18
