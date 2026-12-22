@@ -1,6 +1,6 @@
 # Launch Posts — TokenTrim (by Meterline)
 
-Ready-to-publish launch drafts grounded strictly in TokenTrim's verified specs. Replace `https://tokentrim-ldp1zso3p-varun3264-pardeshis-projects.vercel.app` immediately after Vercel deployment.
+Ready-to-publish launch drafts grounded strictly in TokenTrim's verified specs. Replace `https://tokentrim-psi-seven.vercel.app` immediately after Vercel deployment.
 
 ---
 
@@ -16,7 +16,7 @@ Teams spending `$5k–$20k/mo` on OpenAI or Anthropic invoices almost always ass
 
 I built **TokenTrim** (by Meterline) as a free, no-login calculator that gets the math right:
 
-Live app: https://tokentrim-ldp1zso3p-varun3264-pardeshis-projects.vercel.app
+Live app: https://tokentrim-psi-seven.vercel.app
 
 What it does:
 - **18 models across 6 providers** (OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, Together AI) with official public per-1M-token rates cited in `PRICING_SOURCES.md` and task-specific quality tiers (`frontier` / `strong` / `fast`) in `MODEL_TIERS.md`.
@@ -39,7 +39,7 @@ A `$10,000/mo` OpenAI or Anthropic bill rarely needs a risky flagship downgrade.
 
 Most teams are leaving `30–60%` on the table from uncached system prompts and synchronous nightly jobs.
 
-I built **TokenTrim** (free, no login) to model the real math across 18 verified models: https://tokentrim-ldp1zso3p-varun3264-pardeshis-projects.vercel.app 🧵
+I built **TokenTrim** (free, no login) to model the real math across 18 verified models: https://tokentrim-psi-seven.vercel.app 🧵
 
 **Tweet 2/5 (The math):**
 We model 5 levers in strict non-double-counting order:
@@ -71,7 +71,7 @@ Generate a **PII-stripped `/r/[id]` shareable report**—recomputed server-side 
 
 Already under `$50/mo`? We tell you straight up.
 
-Run your estimate (no signup): https://tokentrim-ldp1zso3p-varun3264-pardeshis-projects.vercel.app
+Run your estimate (no signup): https://tokentrim-psi-seven.vercel.app
 
 ---
 
@@ -90,6 +90,6 @@ So we made a few strict choices:
 - **Side-by-side Live Spot-Check:** Test one real prompt across your current vs. recommended model (when live keys are enabled) with latency and `executedModel` disclosure.
 - **No fake savings:** If your spend is already under `$50/mo`, we tell you honestly.
 
-Try it free with no signup, no API key, and no credit card: https://tokentrim-ldp1zso3p-varun3264-pardeshis-projects.vercel.app
+Try it free with no signup, no API key, and no credit card: https://tokentrim-psi-seven.vercel.app
 
 I'd love to hear which provider, pricing edge case, or shadow-mode workflow we should add next!
