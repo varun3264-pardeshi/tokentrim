@@ -56,16 +56,14 @@ export function LandingFaqSection() {
             key={item.question}
             className="group rounded-xl border border-slate-800 bg-slate-900/60 px-5 py-4 transition open:border-slate-700"
           >
-            <summary className="cursor-pointer list-none text-sm font-semibold text-white marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
-              <div className="flex items-center justify-between gap-4">
-                <span>{item.question}</span>
-                <span
-                  aria-hidden="true"
-                  className="text-slate-400 transition group-open:rotate-45 group-open:text-emerald-400"
-                >
-                  +
-                </span>
-              </div>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-white marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
+              <span>{item.question}</span>
+              <span
+                aria-hidden="true"
+                className="text-slate-400 transition group-open:rotate-45 group-open:text-emerald-400"
+              >
+                +
+              </span>
             </summary>
             <p className="mt-3 text-sm leading-relaxed text-slate-300">
               {item.answer}

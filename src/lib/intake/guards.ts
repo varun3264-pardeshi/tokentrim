@@ -58,15 +58,19 @@ function getNextUtcMidnightIso(now: Date = new Date()): string {
 }
 
 export function getClientIp(headers: Headers): string {
-  // Only trust cf-connecting-ip when explicitly deployed behind Cloudflare
+  // Only trust platform-specific headers when explicitly running behind that proxy
   if (process.env.TRUST_CLOUDFLARE_HEADERS === 'true') {
     const cfIp = headers.get('cf-connecting-ip')?.trim();
     if (cfIp) return cfIp.slice(0, 64);
   }
-  const vercelIp = headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
-  if (vercelIp) return vercelIp.slice(0, 64);
-  const realIp = headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp.slice(0, 64);
+  if (process.env.VERCEL === '1') {
+    const vercelIp = headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
+    if (vercelIp) return vercelIp.slice(0, 64);
+  }
+  if (process.env.TRUST_PROXY_HEADERS === 'true') {
+    const realIp = headers.get('x-real-ip')?.trim();
+    if (realIp) return realIp.slice(0, 64);
+  }
   const forwarded = headers.get('x-forwarded-for');
   if (forwarded) {
     // Take rightmost entry appended by the nearest proxy when no trusted edge header exists

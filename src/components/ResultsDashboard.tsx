@@ -870,7 +870,7 @@ export function ResultsDashboard({
           <Info className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
           Engine assumptions:
         </span>
-        <span>95% cache hit ratio (min 512 input tokens)</span>
+        <span>95% cache hit ratio (min 512 repeated prefix tokens)</span>
         <span aria-hidden="true">•</span>
         <span>40% routine-request routing split</span>
         <span aria-hidden="true">•</span>

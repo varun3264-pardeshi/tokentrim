@@ -403,7 +403,7 @@ export function WorkloadCalculator() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder={EXAMPLE_DESCRIPTION}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-base text-slate-100 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 sm:text-sm"
             />
             <div className="mt-1.5 flex items-center justify-between text-xs text-slate-400">
               <span>Max {INTAKE_MAX_INPUT_LENGTH} characters • Protected by rate limits &amp; $5/day spend cap</span>
