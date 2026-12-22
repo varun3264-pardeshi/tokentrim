@@ -59,4 +59,24 @@ Real, unedited notes from conversations with people using LLM APIs. Only verifie
 
 **Most surprising thing he said:** Even when shown **40% savings**, he explicitly prefers **shadow-mode testing first** rather than switching on day one—and wants upfront disclosure of where a cheaper model struggles on debugging and complex coding edge cases.
 
-**What it changed in TokenTrim:** Confirmed that surfacing explicit **`tradeOffNote` warnings** inside the **Top-3 model option comparison table**—plus highlighting **shadow-mode / side-by-side spot-check** as the top post-MVP feature—is essential to earn developer trust. *(Additional qualitative feedback also collected from Aadarsh Barkiya on `2026-12-22`, who pays `~$20/mo` for ChatGPT Plus and echoed the same transparency requirement.)*
+**What it changed in TokenTrim:** Confirmed that surfacing explicit **`tradeOffNote` warnings** inside the **Top-3 model option comparison table**—plus highlighting **shadow-mode / side-by-side spot-check** as the top post-MVP feature—is essential to earn developer trust.
+
+---
+
+## Conversation 4 (Bonus) — Aadarsh Barkiya (`2026-12-22`, LinkedIn DM)
+
+- **Name / initials:** Aadarsh Barkiya (`A.B.`)
+- **Role:** 2nd Year B.Tech Computer Science Student (exploring AI-powered app development)
+- **Company / project stage:** Student / personal projects stage (OpenAI & Gemini experimentation)
+- **Approximate monthly LLM spend:** **~$20 / month** on a paid **ChatGPT Plus** subscription *(honest note: subscription expense rather than direct API billing)*
+
+**Direct quotes:**
+- *"Yes, I currently use ChatGPT Plus, which costs around $20 per month. I primarily use it for coding, learning, research, and personal projects. However, that's a subscription expense rather than API spending."*
+- *"I haven't implemented prompt caching or batch APIs yet, but I understand how they can help reduce costs, especially for repetitive prompts and large-scale requests."*
+- *"The biggest factor would be transparency. I'd trust a tool that provides measurable comparisons between models in terms of cost savings, response quality, accuracy, and latency."*
+- *"Simply recommending a cheaper model without demonstrating the potential performance trade-offs would make me hesitant to use it."*
+- *"I think TokenTrim could be particularly useful for students, independent developers, and early-stage startups working with limited budgets."*
+
+**Most surprising thing he said:** Even developers who already *understand* prompt caching and batch APIs conceptually haven't actually implemented them yet—confirming that TokenTrim's biggest unlock isn't education, it's turning abstract levers into concrete dollar estimates.
+
+**What it changed in TokenTrim:** Reinforced keeping the **sequential 5-lever bar chart** (`downgrade → caching → batch → routing → committedCapacity`) front and center so developers immediately see exact monthly savings from caching and batching without needing to build spreadsheets first.
