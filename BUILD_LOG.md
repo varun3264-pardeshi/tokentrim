@@ -27,3 +27,10 @@
 **Learned:** Recomputing `calculatePortfolio(lines)` server-side on `POST /api/reports` eliminates client-side savings spoofing, and keeping `toPublicReport()` as the sole read boundary for `/r/[id]` guarantees zero PII leakage (`email`, `companyName`, `role`) on shared links and OG images.
 **Stuck on:** Production Supabase and Resend credentials are intentionally optional in local/demo environments; file fallback and graceful `email_not_configured` responses keep end-to-end flows verifiable without secrets.
 **Tomorrow:** Author the Day 5 entrepreneurial package (`GTM.md`, `UNIT_ECONOMICS.md`, `METRICS.md`, and `CUSTOMER_CONVERSATIONS.md` grounded in real outreach/replies), run final end-to-end verification, and hit **5/5 distinct commit days**.
+
+## Day 5 — 2026-12-22
+**Hours worked:** 2.5
+**Shipped today:** Completed all 13 root Markdown deliverables (`README.md`, `RETRO.md`, `GTM.md`, `UNIT_ECONOMICS.md`, `METRICS.md`, and verified real interview notes in `CUSTOMER_CONVERSATIONS.md`), shipped the Day 5 "Beyond Expectations" bonus feature (zero-dependency Usage CSV import in `src/lib/import/csv.ts` wired into `WorkloadCalculator.tsx` with tests), closed out Day 4 CodeRabbit security hardening (`resolveBaseUrl` host-header guard, chunked `16 KB` body cap via `request.text()`, Supabase table-name validation + 8s timeouts, unique temp files, email CRLF/scheme guards, and `resolveDisplayShareUrl` fix), and reached **5/5 distinct commit days**.
+**Learned:** Every real developer we spoke with cares more about quality degradation, coding edge cases, and shadow-mode verification than raw headline savings—validating our prominent quality badges, honest trade-off notes, and `< $50/mo` `already_efficient` tier.
+**Stuck on:** Final live Vercel deployment, production screenshots, and mobile Lighthouse audit remain scheduled for Day 6 submission wrap-up.
+**Tomorrow:** Deploy live to Vercel, run Lighthouse mobile audit, capture 3+ real screenshots (desktop, mobile, and `/r/[id]` OG card), record the demo video, update `README.md` with live links, and submit the final Google Form.

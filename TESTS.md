@@ -69,3 +69,16 @@ Unit & route-handler tests for `POST /api/reports`, `GET /api/reports/[id]`, `Cr
 | 4 | `saves, reads, and returns null/404 for missing reports` | Verifies round-trip persistence via the in-memory store fallback and clean `null`/`404` responses for unknown IDs. |
 | 5 | `validates report ID format strictly and rejects traversal/short IDs with 404` | Tests `isValidReportId` against valid URL-safe IDs, short IDs, overly long IDs, spaces, and path-traversal attempts. |
 | 6 | `returns email_not_configured cleanly when Resend environment variables are absent` | Verifies `sendReportEmail()` degrades cleanly with `{ sent: false, reason: 'email_not_configured' }` without throwing or leaking secrets. |
+
+### `tests/csv-import.test.ts`
+
+Unit tests for the zero-dependency RFC-4180 usage CSV importer `parseUsageCsv` and `SAMPLE_USAGE_CSV` (`src/lib/import/`).
+
+| # | Test Case | What It Covers |
+|---|-----------|----------------|
+| 1 | `parses OpenAI-style usage CSV and aggregates multiple rows by legacy model alias` | Verifies OpenAI header mapping (`num_model_requests`, `n_context_tokens_total`, `n_generated_tokens_total`, `n_cached_context_tokens_total`), aggregation across dated rows, legacy alias mapping (`gpt-4o` → `gpt-6.3-astra`), and cached prefix share computation. |
+| 2 | `parses Anthropic-style usage CSV with cached token columns` | Verifies Anthropic header mapping (`requests`, `input_tokens`, `output_tokens`, `cache_read_input_tokens`) across multiple models (`claude-sonnet-5-5`, `claude-haiku-5-5`). |
+| 3 | `handles quoted commas, escaped quotes, and skips unknown or invalid rows` | Verifies RFC-4180 quoted field parsing with embedded commas/escaped quotes, skips unknown models and non-numeric rows cleanly, and reports `skippedRows` in `mappedNote`. |
+| 4 | `fails gracefully on empty, header-only, or missing-column CSVs` | Confirms empty strings, header-only exports, and unrecognized schemas return `{ ok: false, error }` without throwing. |
+| 5 | `rejects oversized CSV files and files exceeding the row limit` | Enforces the `512 KB` file size cap and `10,000` row limit with clear user-facing errors. |
+| 6 | `parses the built-in SAMPLE_USAGE_CSV cleanly into 3 workload lines` | Confirms the sample CSV bundled for one-click demos parses with `skippedRows = 0` into 3 workload lines. |
