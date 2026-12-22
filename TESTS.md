@@ -82,3 +82,14 @@ Unit tests for the zero-dependency RFC-4180 usage CSV importer `parseUsageCsv` a
 | 4 | `fails gracefully on empty, header-only, or missing-column CSVs` | Confirms empty strings, header-only exports, and unrecognized schemas return `{ ok: false, error }` without throwing. |
 | 5 | `rejects oversized CSV files and files exceeding the row limit` | Enforces the `512 KB` file size cap and `10,000` row limit with clear user-facing errors. |
 | 6 | `parses the built-in SAMPLE_USAGE_CSV cleanly into 3 workload lines` | Confirms the sample CSV bundled for one-click demos parses with `skippedRows = 0` into 3 workload lines. |
+
+### `tests/spot-check.test.ts`
+
+Unit & route-handler tests for `POST /api/spot-check`, `SpotCheckRequestSchema`, and `checkSpotCheckRateLimit` (`src/lib/spot-check/`).
+
+| # | Test Case | What It Covers |
+|---|-----------|----------------|
+| 1 | `validates prompt length bounds and rejects unknown model IDs` | Enforces `10–600` character prompt limits and rejects hallucinated/unknown `currentModelId` values via strict Zod enum validation. |
+| 2 | `enforces tight 3-request per-IP sliding-window rate limits` | Verifies requests 1–3 succeed, request 4 returns `allowed: false` with `retryAfterSeconds > 0`, and other IPs remain unaffected. |
+| 3 | `rejects oversized payloads with HTTP 413 before parsing JSON` | Confirms payloads exceeding `4 KB` (`SPOT_CHECK_MAX_BODY_BYTES`) return `413` before `JSON.parse`. |
+| 4 | `returns graceful 503 ai_unavailable when API keys are absent without consuming rate limits` | Confirms 4 consecutive unconfigured requests return `503 ai_unavailable` with `fallback: true` and never charge the per-IP rate-limit bucket. |

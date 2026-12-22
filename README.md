@@ -72,4 +72,5 @@ npm test
 - `TESTS.md` — Automated Vitest suite index covering cost math, intake guards, report privacy, and CSV import.
 - `GTM.md`, `UNIT_ECONOMICS.md`, `METRICS.md`, `CUSTOMER_CONVERSATIONS.md` — Entrepreneurial strategy and real interview notes.
 - `LANDING_COPY.md` — Hero copy, clearly labeled illustrative social proof, and architecture-grounded FAQs.
+- `LAUNCH_POST.md` — Ready-to-publish launch drafts (Show HN, 5-tweet X thread, Product Hunt maker comment) plus notes on our **Usage CSV Import** and **Live Spot-Check** bonus features.
 - `RETRO.md` — Honest engineering retrospective across bugs, reversals, prompt evolution, AI usage, and self-ratings.
