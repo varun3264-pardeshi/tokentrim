@@ -1,7 +1,24 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
+function resolveMetadataBase(): URL {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configured && /^https?:\/\//i.test(configured)) {
+    return new URL(configured);
+  }
+  const vercelUrl =
+    process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() ||
+    process.env.VERCEL_URL?.trim();
+  if (vercelUrl) {
+    return new URL(
+      `https://${vercelUrl.replace(/^https?:\/\//i, "").replace(/\/+$/, "")}`,
+    );
+  }
+  return new URL("http://localhost:3000");
+}
+
 export const metadata: Metadata = {
+  metadataBase: resolveMetadataBase(),
   title: "TokenTrim by Meterline — LLM Cost Optimizer",
   description:
     "Analyze LLM API spend across providers and uncover concrete savings from model tiering, prompt caching, batching, and cascading.",

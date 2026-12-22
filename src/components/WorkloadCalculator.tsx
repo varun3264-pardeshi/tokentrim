@@ -375,7 +375,7 @@ export function WorkloadCalculator() {
               placeholder={EXAMPLE_DESCRIPTION}
               className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
             />
-            <div className="mt-1.5 flex items-center justify-between text-xs text-slate-500">
+            <div className="mt-1.5 flex items-center justify-between text-xs text-slate-400">
               <span>Max {INTAKE_MAX_INPUT_LENGTH} characters • Protected by rate limits &amp; $5/day spend cap</span>
               <span>
                 {description.length} / {INTAKE_MAX_INPUT_LENGTH}
@@ -744,7 +744,7 @@ export function WorkloadCalculator() {
                       ),
                     )}
                   </select>
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="mt-1 text-[11px] text-slate-400">
                     {QUALITY_LABELS[line.qualityRequirement].hint}
                   </p>
                 </div>
@@ -779,7 +779,7 @@ export function WorkloadCalculator() {
                     }
                     className="mt-2.5 w-full accent-emerald-400"
                   />
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="mt-1 text-[11px] text-slate-400">
                     System prompt / shared context for caching math
                   </p>
                 </div>
@@ -814,7 +814,7 @@ export function WorkloadCalculator() {
                     }
                     className="mt-2.5 w-full accent-emerald-400"
                   />
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="mt-1 text-[11px] text-slate-400">
                     Eligible for async batch pricing discounts
                   </p>
                 </div>
