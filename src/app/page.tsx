@@ -3,51 +3,89 @@ import { WorkloadCalculator } from '@/components/WorkloadCalculator';
 
 export default function HomePage() {
   return (
-    <main className="relative mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
-      {/* Premium multi-color top accent rule */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none mx-auto mb-10 h-[2px] max-w-3xl rounded-full bg-gradient-to-r from-fuchsia-500/70 via-cyan-400/80 to-amber-400/70"
-      />
-
-      <header className="mb-12">
-        <div className="inline-flex items-center gap-2 rounded-full border border-fuchsia-400/40 bg-gradient-to-r from-fuchsia-500/15 via-violet-500/15 to-cyan-500/15 px-3.5 py-1 text-xs font-semibold tracking-wide text-fuchsia-100 shadow-[0_0_28px_rgba(168,85,247,0.22)]">
+    <main className="relative mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
+      {/* Minimal Credex Top Nav Pill */}
+      <nav
+        aria-label="Primary"
+        className="credex-fade-up mb-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E6E4DC] bg-white px-5 py-3 shadow-[0_6px_24px_-12px_rgba(20,107,80,0.12)]"
+      >
+        <div className="flex items-center gap-2.5">
           <span
             aria-hidden="true"
-            className="h-2 w-2 rounded-full bg-gradient-to-tr from-fuchsia-400 via-cyan-300 to-amber-300 shadow-[0_0_10px_#22d3ee]"
-          />
-          TokenTrim by Meterline
+            className="credex-orb inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-white"
+          >
+            C
+          </span>
+          <div className="leading-tight">
+            <span className="block text-sm font-bold tracking-tight text-[#202522]">
+              Credex <span className="font-medium text-[#8A918B]">· TokenTrim</span>
+            </span>
+            <span className="block text-[11px] font-medium text-[#20A477]">
+              AI Cost Intelligence
+            </span>
+          </div>
         </div>
 
-        <h1 className="mt-5 max-w-3xl text-[clamp(2rem,4.6vw,3.35rem)] font-bold leading-[1.08] tracking-[-0.03em] text-white">
-          Cut LLM API spend with{' '}
-          <span className="bg-gradient-to-r from-fuchsia-400 via-cyan-300 to-emerald-300 bg-clip-text text-transparent">
-            verified, deterministic math.
+        <div className="flex items-center gap-2 text-xs font-medium">
+          <a
+            href="#intake-heading"
+            className="rounded-full bg-[#146B50] px-4 py-2 text-white shadow-sm transition hover:bg-[#0F523D]"
+          >
+            Calculator
+          </a>
+          <a
+            href="#faq-heading"
+            className="rounded-full border border-[#E6E4DC] bg-[#F8F7F2] px-4 py-2 text-[#202522] transition hover:border-[#20A477]/40 hover:bg-[#E6F6F0]"
+          >
+            FAQ
+          </a>
+        </div>
+      </nav>
+
+      {/* Clean Minimal Hero with Floating AI Orb */}
+      <header className="credex-fade-up-delay mb-10 grid items-center gap-6 rounded-3xl border border-[#E6E4DC] bg-white p-6 shadow-[0_14px_40px_-18px_rgba(20,107,80,0.16)] sm:grid-cols-[1fr_auto] sm:p-10">
+        <div>
+          <span className="credex-pill-shimmer inline-flex items-center gap-2 rounded-full border border-[#20A477]/30 px-3.5 py-1 text-xs font-semibold text-[#146B50]">
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 rounded-full bg-[#20A477]"
+            />
+            Minimal · AI-Powered · Zero Login
           </span>
-        </h1>
 
-        <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
-          Enter your workloads manually, upload a usage CSV, or describe them in
-          plain English to model downgrades, caching, batching, and routing
-          across 18 verified models from 6 providers.
-        </p>
+          <h1 className="mt-4 text-[clamp(2rem,4.4vw,3.15rem)] font-bold leading-[1.08] tracking-[-0.03em] text-[#202522]">
+            Spend less on AI.{' '}
+            <span className="text-[#146B50]">Build more with intelligence.</span>
+          </h1>
 
-        {/* Multi-color premium trust ribbon */}
-        <ul className="mt-6 flex flex-wrap items-center gap-2.5 text-xs font-medium text-slate-100">
-          <li className="rounded-lg border border-fuchsia-400/35 bg-fuchsia-500/10 px-3 py-1.5">
-            <span className="font-mono text-fuchsia-300">18</span> models ·{' '}
-            <span className="font-mono text-cyan-300">6</span> providers
-          </li>
-          <li className="rounded-lg border border-cyan-400/35 bg-cyan-500/10 px-3 py-1.5 text-cyan-100">
-            Zero login required
-          </li>
-          <li className="rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-3 py-1.5 text-emerald-100">
-            Non-double-counting waterfall
-          </li>
-          <li className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-1.5 text-amber-100">
-            CSV import &amp; Live Spot-Check
-          </li>
-        </ul>
+          <p className="mt-3 max-w-xl text-base leading-relaxed text-[#5C655F]">
+            Compare 18 models across 6 providers in seconds—no spreadsheets, no
+            double-counting, no guesswork.
+          </p>
+
+          <ul className="mt-5 flex flex-wrap items-center gap-2 text-xs font-semibold">
+            <li className="rounded-full border border-[#20A477]/30 bg-[#E6F6F0] px-3 py-1 text-[#146B50]">
+              18 Models · 6 Providers
+            </li>
+            <li className="rounded-full border border-[#F2A65A]/50 bg-[#FFF4E8] px-3 py-1 text-[#9A5718]">
+              Live Spot-Check &amp; CSV Import
+            </li>
+          </ul>
+        </div>
+
+        {/* Floating AI Assistant Orb inspired by Fynix reference */}
+        <div
+          aria-hidden="true"
+          className="hidden flex-col items-center justify-center rounded-2xl border border-[#E6E4DC] bg-[#F8F7F2] px-8 py-7 sm:flex"
+        >
+          <div className="credex-orb h-20 w-20 rounded-full" />
+          <span className="mt-4 text-xs font-semibold text-[#202522]">
+            Deterministic Engine
+          </span>
+          <span className="mt-0.5 text-[11px] font-medium text-[#20A477]">
+            5 Non-Overlapping Levers
+          </span>
+        </div>
       </header>
 
       <WorkloadCalculator />
