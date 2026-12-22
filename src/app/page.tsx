@@ -1,3 +1,4 @@
+import { LandingFaqSection } from '@/components/LandingFaqSection';
 import { WorkloadCalculator } from '@/components/WorkloadCalculator';
 
 export default function HomePage() {
@@ -8,16 +9,18 @@ export default function HomePage() {
           TokenTrim by Meterline
         </span>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-          Stop overpaying for your LLM API bill.
+          Cut LLM API spend with verified, deterministic math.
         </h1>
         <p className="mt-2 max-w-2xl text-base text-slate-400">
-          Describe your workload or enter it line by line. See what cheaper
-          models, prompt caching, batch pricing, routing, and Meterline committed
-          capacity can save — with zero login required.
+          Enter your workloads manually, upload a usage CSV, or describe them in
+          plain English to model downgrades, caching, batching, and routing
+          across 18 verified models from 6 providers.
         </p>
       </header>
 
       <WorkloadCalculator />
+
+      <LandingFaqSection />
     </main>
   );
 }

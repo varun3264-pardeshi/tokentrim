@@ -239,7 +239,7 @@ export function LiveSpotCheck({ lines }: LiveSpotCheckProps) {
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             placeholder="Classify this support ticket as billing, bug, or feature request and summarize in one sentence: 'My invoice shows two charges for May after upgrading seats.'"
-            className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400/40"
+            className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-400 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400/40"
           />
           <div className="mt-1 flex items-center justify-between text-xs text-slate-400">
             <span>Do not paste secrets or customer PII.</span>

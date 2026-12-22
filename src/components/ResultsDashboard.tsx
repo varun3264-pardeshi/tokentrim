@@ -852,6 +852,21 @@ export function ResultsDashboard({
           )}
         </>
       )}
+
+      {/* Transparent Methodology Strip — visible on both private & shared /r/[id] views */}
+      <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-800 bg-slate-950/60 px-4 py-3 text-xs text-slate-400">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
+          <Info className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+          Engine assumptions:
+        </span>
+        <span>95% cache hit ratio (min 512 input tokens)</span>
+        <span aria-hidden="true">•</span>
+        <span>40% routine-request routing split</span>
+        <span aria-hidden="true">•</span>
+        <span>20% flat Meterline committed discount (post-routing)</span>
+        <span aria-hidden="true">•</span>
+        <span>Sequential waterfall — zero double-counting</span>
+      </div>
     </section>
   );
 }
