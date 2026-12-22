@@ -469,8 +469,8 @@ export function ResultsDashboard({
 
   return (
     <section
-      aria-labelledby="results-dashboard-heading"
-      className="space-y-6 rounded-2xl border border-emerald-500/30 bg-slate-900/80 p-5 sm:p-7"
+      aria-labelledby="results-heading"
+      className="space-y-6 rounded-2xl border border-emerald-500/30 bg-slate-900/80 p-4 sm:p-7"
     >
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -480,8 +480,9 @@ export function ResultsDashboard({
             Deterministic Results
           </div>
           <h2
-            id="results-dashboard-heading"
-            className="mt-1 text-2xl font-bold tracking-tight text-white"
+            id="results-heading"
+            tabIndex={-1}
+            className="mt-1 text-2xl font-bold tracking-tight text-white focus:outline-none"
           >
             Your LLM Cost Optimization Report
           </h2>
@@ -707,7 +708,7 @@ export function ResultsDashboard({
               href="/"
               className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
             >
-              Run your own estimate
+              Audit your own LLM stack — free, no login
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
@@ -744,6 +745,7 @@ export function ResultsDashboard({
                 </div>
                 <button
                   type="button"
+                  aria-expanded={activeIntent === 'meterline_call'}
                   onClick={() => setActiveIntent('meterline_call')}
                   className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-orange-400 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-orange-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
                 >
@@ -779,16 +781,24 @@ export function ResultsDashboard({
                     Your setup is already running efficiently
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-slate-300">
-                    Projected savings are under $50/month (
+                    Self-serve savings:{' '}
+                    <strong className="font-mono text-white">
+                      {formatUsd(selfServeSavings)}/mo
+                    </strong>
+                    . Total projected savings are under $50/month (
                     {formatUsd(portfolio.monthlySavings)}/mo), so we won&apos;t
-                    invent artificial optimizations or pitch a
-                    committed-capacity contract you don&apos;t need. Provider
-                    prices drop regularly—we can let you know when cheaper
-                    eligible models land.
+                    invent artificial optimizations. Meterline&apos;s 20%
+                    committed discount is{' '}
+                    <strong className="text-slate-200">
+                      optional if you scale past $1k/mo
+                    </strong>
+                    . Provider prices drop regularly—we can let you know when
+                    cheaper eligible models land.
                   </p>
                 </div>
                 <button
                   type="button"
+                  aria-expanded={activeIntent === 'price_drop_alert'}
                   onClick={() => setActiveIntent('price_drop_alert')}
                   className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-5 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
                 >
@@ -834,6 +844,7 @@ export function ResultsDashboard({
                 </div>
                 <button
                   type="button"
+                  aria-expanded={activeIntent === 'save_report'}
                   onClick={() => setActiveIntent('save_report')}
                   className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
                 >

@@ -111,6 +111,7 @@ export function WorkloadCalculator() {
     text: string;
   } | null>(null);
   const csvInputRef = useRef<HTMLInputElement | null>(null);
+  const resultsRef = useRef<HTMLDivElement | null>(null);
 
   // Restore saved state from localStorage once on mount
   useEffect(() => {
@@ -223,10 +224,39 @@ export function WorkloadCalculator() {
       ...line,
       inferredFields: ['taskType', 'qualityRequirement'],
     }));
-    setLines(imported);
+
+    const isSingleBlankDefault =
+      lines.length === 1 &&
+      lines[0].name === 'Customer support chat' &&
+      lines[0].modelId === 'gpt-6.3-astra' &&
+      lines[0].requestsPerMonth === 40_000 &&
+      lines[0].avgInputTokens === 1_200 &&
+      lines[0].avgOutputTokens === 350;
+
+    if (isSingleBlankDefault) {
+      setLines(imported);
+      setCsvNotice({
+        tone: 'success',
+        text: `${result.mappedNote} Review task type and quality requirement on each line before calculating.`,
+      });
+      return;
+    }
+
+    const availableSlots = Math.max(0, INTAKE_MAX_LINES - lines.length);
+    if (availableSlots === 0) {
+      setCsvNotice({
+        tone: 'warning',
+        text: `You already have the maximum of ${INTAKE_MAX_LINES} workload lines. Remove a line or click Reset before importing more.`,
+      });
+      return;
+    }
+
+    const appended = imported.slice(0, availableSlots);
+    const droppedCount = imported.length - appended.length;
+    setLines((prev) => [...prev, ...appended]);
     setCsvNotice({
       tone: 'success',
-      text: `${result.mappedNote} Review task type and quality requirement on each line before calculating.`,
+      text: `Appended ${appended.length} line${appended.length === 1 ? '' : 's'} to your existing ${lines.length} line${lines.length === 1 ? '' : 's'}${droppedCount > 0 ? ` (${droppedCount} omitted to stay within the ${INTAKE_MAX_LINES}-line cap)` : ''}. ${result.mappedNote} Review task type and quality requirement before calculating.`,
     });
   }
 
@@ -333,7 +363,7 @@ export function WorkloadCalculator() {
       {/* Step 1: Plain-English Intake */}
       <section
         aria-labelledby="intake-heading"
-        className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 shadow-sm"
+        className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 shadow-sm sm:p-6"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -524,7 +554,7 @@ export function WorkloadCalculator() {
           return (
             <div
               key={line.id}
-              className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5"
+              className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
                 <div className="flex-1 min-w-[220px]">
@@ -660,6 +690,9 @@ export function WorkloadCalculator() {
                     }
                     className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                   />
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    ~750 words ≈ 1,000 tokens
+                  </p>
                 </div>
 
                 {/* Avg Output Tokens */}
@@ -686,6 +719,9 @@ export function WorkloadCalculator() {
                     }
                     className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                   />
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    ~750 words ≈ 1,000 tokens
+                  </p>
                 </div>
 
                 {/* Task type */}
@@ -769,6 +805,7 @@ export function WorkloadCalculator() {
                     min={0}
                     max={100}
                     step={5}
+                    aria-valuetext={`${Math.round(line.repeatedPrefixShare * 100)} percent repeated prefix`}
                     value={Math.round(line.repeatedPrefixShare * 100)}
                     onChange={(e) =>
                       updateLine(
@@ -804,6 +841,7 @@ export function WorkloadCalculator() {
                     min={0}
                     max={100}
                     step={5}
+                    aria-valuetext={`${Math.round(line.batchDeferrableShare * 100)} percent batch deferrable`}
                     value={Math.round(line.batchDeferrableShare * 100)}
                     onChange={(e) =>
                       updateLine(
@@ -830,7 +868,17 @@ export function WorkloadCalculator() {
           </p>
           <button
             type="button"
-            onClick={() => setShowSummary(true)}
+            onClick={() => {
+              setShowSummary(true);
+              requestAnimationFrame(() => {
+                resultsRef.current?.scrollIntoView({
+                  behavior: 'smooth',
+                  block: 'start',
+                });
+                const heading = document.getElementById('results-heading');
+                heading?.focus({ preventScroll: true });
+              });
+            }}
             className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-400"
           >
             Calculate savings breakdown
@@ -840,7 +888,11 @@ export function WorkloadCalculator() {
       </section>
 
       {/* Full Deterministic Results Dashboard */}
-      {portfolio && <ResultsDashboard portfolio={portfolio} />}
+      {portfolio && (
+        <div ref={resultsRef}>
+          <ResultsDashboard portfolio={portfolio} />
+        </div>
+      )}
     </div>
   );
 }

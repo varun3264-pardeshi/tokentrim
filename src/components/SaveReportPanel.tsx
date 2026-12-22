@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -97,6 +97,11 @@ export function SaveReportPanel({
   const copy = INTENT_COPY[ctaIntent];
 
   const [email, setEmail] = useState('');
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    emailInputRef.current?.focus({ preventScroll: true });
+  }, []);
   const [companyName, setCompanyName] = useState('');
   const [role, setRole] = useState('');
   const [monthlySpendBand, setMonthlySpendBand] = useState('');
@@ -308,6 +313,7 @@ export function SaveReportPanel({
             )}
           </label>
           <input
+            ref={emailInputRef}
             id="report-email"
             type="email"
             required={copy.emailRequired}
@@ -394,10 +400,19 @@ export function SaveReportPanel({
       )}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="inline-flex items-center gap-1.5 text-xs text-slate-400">
-          <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          Private contact fields are never displayed on `/r/[id]`.
-        </p>
+        <div className="max-w-xl space-y-1 text-xs text-slate-400">
+          <p className="inline-flex items-start gap-1.5">
+            <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              Public <code className="text-slate-200">/r/[id]</code> links show
+              workload line names, models, volumes &amp; savings — avoid
+              confidential client names. Email &amp; company stay private.
+            </span>
+          </p>
+          <p className="pl-5 text-slate-400">
+            No sales call unless you request one.
+          </p>
+        </div>
 
         <button
           type="submit"
