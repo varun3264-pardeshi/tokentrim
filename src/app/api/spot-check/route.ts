@@ -1,0 +1,390 @@
+import { NextResponse } from 'next/server';
+import { getModelById, type ModelSpec } from '@/lib/catalog';
+import {
+  getClientIp,
+  reconcileDailySpend,
+  reserveDailySpend,
+} from '@/lib/intake';
+import {
+  checkSpotCheckRateLimit,
+  SPOT_CHECK_ESTIMATED_MAX_CALL_COST_USD,
+  SPOT_CHECK_MAX_BODY_BYTES,
+  SPOT_CHECK_MAX_OUTPUT_TOKENS,
+  SPOT_CHECK_TIMEOUT_MS,
+  SpotCheckRequestSchema,
+  type SpotCheckResponse,
+  type SpotCheckSideResult,
+} from '@/lib/spot-check';
+
+export const runtime = 'nodejs';
+
+interface LiveModelChoice {
+  provider: 'openai' | 'anthropic';
+  apiKey: string;
+  executedModel: string;
+  inputPer1M: number;
+  outputPer1M: number;
+}
+
+function resolveProxyModel(
+  spec: ModelSpec,
+  side: 'current' | 'recommended',
+  openaiKey: string | undefined,
+  anthropicKey: string | undefined,
+): LiveModelChoice {
+  const isSmallOrFast =
+    side === 'recommended' ||
+    spec.tierClass === 'small' ||
+    spec.tierClass === 'mid';
+
+  if (openaiKey) {
+    if (isSmallOrFast) {
+      return {
+        provider: 'openai',
+        apiKey: openaiKey,
+        executedModel: 'gpt-4o-mini',
+        inputPer1M: 0.15,
+        outputPer1M: 0.6,
+      };
+    }
+    return {
+      provider: 'openai',
+      apiKey: openaiKey,
+      executedModel: 'gpt-4o',
+      inputPer1M: 2.5,
+      outputPer1M: 10.0,
+    };
+  }
+
+  // Fallback to Anthropic when only ANTHROPIC_API_KEY is configured
+  if (isSmallOrFast) {
+    return {
+      provider: 'anthropic',
+      apiKey: anthropicKey as string,
+      executedModel: 'claude-3-5-haiku-latest',
+      inputPer1M: 0.8,
+      outputPer1M: 4.0,
+    };
+  }
+  return {
+    provider: 'anthropic',
+    apiKey: anthropicKey as string,
+    executedModel: 'claude-3-5-sonnet-latest',
+    inputPer1M: 3.0,
+    outputPer1M: 15.0,
+  };
+}
+
+function computeProjectedCostPer1k(
+  spec: ModelSpec,
+  inputTokens: number,
+  outputTokens: number,
+): number {
+  const singleCallUsd =
+    (inputTokens * spec.pricing.inputPer1M +
+      outputTokens * spec.pricing.outputPer1M) /
+    1_000_000;
+  return singleCallUsd * 1000;
+}
+
+async function runSideCall(
+  spec: ModelSpec,
+  choice: LiveModelChoice,
+  prompt: string,
+  signal: AbortSignal,
+): Promise<{ side: SpotCheckSideResult; actualCostUsd: number; failed: boolean }> {
+  const startedAt = Date.now();
+  try {
+    if (choice.provider === 'openai') {
+      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${choice.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: choice.executedModel,
+          temperature: 0.2,
+          max_tokens: SPOT_CHECK_MAX_OUTPUT_TOKENS,
+          messages: [{ role: 'user', content: prompt }],
+        }),
+      });
+      if (!response.ok) {
+        throw new Error(`Upstream status ${response.status}`);
+      }
+      const data = (await response.json()) as {
+        choices?: Array<{ message?: { content?: string | null } }>;
+        usage?: { prompt_tokens?: number; completion_tokens?: number };
+      };
+      const text = data.choices?.[0]?.message?.content?.trim() ?? '';
+      const inputTokens = data.usage?.prompt_tokens ?? 120;
+      const outputTokens = data.usage?.completion_tokens ?? 120;
+      const actualCostUsd =
+        (inputTokens * choice.inputPer1M + outputTokens * choice.outputPer1M) /
+        1_000_000;
+      return {
+        side: {
+          requestedModelId: spec.id,
+          executedModel: choice.executedModel,
+          provider: choice.provider,
+          text,
+          latencyMs: Date.now() - startedAt,
+          inputTokens,
+          outputTokens,
+          estimatedCostPer1kUsd: computeProjectedCostPer1k(
+            spec,
+            inputTokens,
+            outputTokens,
+          ),
+        },
+        actualCostUsd,
+        failed: false,
+      };
+    }
+
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': choice.apiKey,
+        'anthropic-version': '2023-06-01',
+      },
+      body: JSON.stringify({
+        model: choice.executedModel,
+        temperature: 0.2,
+        max_tokens: SPOT_CHECK_MAX_OUTPUT_TOKENS,
+        messages: [{ role: 'user', content: prompt }],
+      }),
+    });
+    if (!response.ok) {
+      throw new Error(`Upstream status ${response.status}`);
+    }
+    const data = (await response.json()) as {
+      content?: Array<{ type?: string; text?: string }>;
+      usage?: { input_tokens?: number; output_tokens?: number };
+    };
+    const text =
+      data.content?.find((block) => block.type === 'text')?.text?.trim() ?? '';
+    const inputTokens = data.usage?.input_tokens ?? 120;
+    const outputTokens = data.usage?.output_tokens ?? 120;
+    const actualCostUsd =
+      (inputTokens * choice.inputPer1M + outputTokens * choice.outputPer1M) /
+      1_000_000;
+    return {
+      side: {
+        requestedModelId: spec.id,
+        executedModel: choice.executedModel,
+        provider: choice.provider,
+        text,
+        latencyMs: Date.now() - startedAt,
+        inputTokens,
+        outputTokens,
+        estimatedCostPer1kUsd: computeProjectedCostPer1k(
+          spec,
+          inputTokens,
+          outputTokens,
+        ),
+      },
+      actualCostUsd,
+      failed: false,
+    };
+  } catch (err) {
+    const isTimeout = err instanceof Error && err.name === 'AbortError';
+    return {
+      side: {
+        requestedModelId: spec.id,
+        executedModel: choice.executedModel,
+        provider: choice.provider,
+        text: null,
+        latencyMs: Date.now() - startedAt,
+        inputTokens: 0,
+        outputTokens: 0,
+        estimatedCostPer1kUsd: 0,
+        error: isTimeout
+          ? 'Timed out after 10 seconds.'
+          : 'Upstream model call failed.',
+      },
+      actualCostUsd: 0,
+      failed: true,
+    };
+  }
+}
+
+export async function POST(request: Request): Promise<NextResponse> {
+  // 1. Check Content-Length and buffered UTF-8 byte length before JSON parsing
+  const contentLengthHeader = request.headers.get('content-length');
+  const contentLength = contentLengthHeader ? Number(contentLengthHeader) : Number.NaN;
+  if (Number.isFinite(contentLength) && contentLength > SPOT_CHECK_MAX_BODY_BYTES) {
+    return NextResponse.json(
+      {
+        ok: false,
+        fallback: true,
+        reason: 'invalid_request',
+        message: 'Spot-check payload is too large (max 4 KB).',
+      },
+      { status: 413 },
+    );
+  }
+
+  let rawBody: unknown;
+  try {
+    const rawText = await request.text();
+    if (Buffer.byteLength(rawText, 'utf8') > SPOT_CHECK_MAX_BODY_BYTES) {
+      return NextResponse.json(
+        {
+          ok: false,
+          fallback: true,
+          reason: 'invalid_request',
+          message: 'Spot-check payload is too large (max 4 KB).',
+        },
+        { status: 413 },
+      );
+    }
+    rawBody = JSON.parse(rawText);
+  } catch {
+    return NextResponse.json(
+      {
+        ok: false,
+        fallback: true,
+        reason: 'invalid_request',
+        message: 'Invalid JSON request body.',
+      },
+      { status: 400 },
+    );
+  }
+
+  const parsed = SpotCheckRequestSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        ok: false,
+        fallback: false,
+        reason: 'invalid_request',
+        message:
+          parsed.error.issues[0]?.message ??
+          'Please provide a valid prompt and model pair.',
+      },
+      { status: 400 },
+    );
+  }
+
+  // 2. Check AI availability BEFORE consuming per-IP rate limits
+  const aiDisabled = process.env.DISABLE_AI_INTAKE === 'true';
+  const openaiKey = process.env.OPENAI_API_KEY?.trim();
+  const anthropicKey = process.env.ANTHROPIC_API_KEY?.trim();
+  if (aiDisabled || (!openaiKey && !anthropicKey)) {
+    return NextResponse.json(
+      {
+        ok: false,
+        fallback: true,
+        reason: 'ai_unavailable',
+        message:
+          'Live spot-check is turned off on this deployment because no LLM API key is configured. Add OPENAI_API_KEY or ANTHROPIC_API_KEY to enable side-by-side testing.',
+      },
+      { status: 503 },
+    );
+  }
+
+  // 3. Enforce tight per-IP rate limit (3 requests / 15 min)
+  const clientIp = getClientIp(request.headers);
+  const rate = checkSpotCheckRateLimit(clientIp);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        ok: false,
+        fallback: true,
+        reason: 'rate_limited',
+        message: `Live spot-check limit reached (3 per 15 min). Please wait ${rate.retryAfterSeconds}s and try again.`,
+      },
+      {
+        status: 429,
+        headers: { 'Retry-After': String(rate.retryAfterSeconds) },
+      },
+    );
+  }
+
+  // 4. Reserve from shared hard $5/UTC day spend cap
+  const reservation = reserveDailySpend(SPOT_CHECK_ESTIMATED_MAX_CALL_COST_USD);
+  if (!reservation.allowed) {
+    return NextResponse.json(
+      {
+        ok: false,
+        fallback: true,
+        reason: 'daily_cap_reached',
+        message:
+          'Our daily AI budget ($5/day) has been reached. The deterministic calculator still works 100% without live calls.',
+        resetAtIso: reservation.resetAtIso,
+      },
+      { status: 429 },
+    );
+  }
+
+  const currentSpec = getModelById(parsed.data.currentModelId)!;
+  const recommendedSpec = getModelById(parsed.data.recommendedModelId)!;
+
+  const currentChoice = resolveProxyModel(
+    currentSpec,
+    'current',
+    openaiKey,
+    anthropicKey,
+  );
+  const recommendedChoice = resolveProxyModel(
+    recommendedSpec,
+    'recommended',
+    openaiKey,
+    anthropicKey,
+  );
+
+  // 5. Execute both sides in parallel with shared 10s AbortController timeout
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), SPOT_CHECK_TIMEOUT_MS);
+
+  let currentOutcome: Awaited<ReturnType<typeof runSideCall>>;
+  let recommendedOutcome: Awaited<ReturnType<typeof runSideCall>>;
+  try {
+    [currentOutcome, recommendedOutcome] = await Promise.all([
+      runSideCall(currentSpec, currentChoice, parsed.data.prompt, controller.signal),
+      runSideCall(
+        recommendedSpec,
+        recommendedChoice,
+        parsed.data.prompt,
+        controller.signal,
+      ),
+    ]);
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
+  // 6. Reconcile actual token spend (full refund if both failed)
+  const totalActualCostUsd =
+    currentOutcome.actualCostUsd + recommendedOutcome.actualCostUsd;
+  reconcileDailySpend(
+    SPOT_CHECK_ESTIMATED_MAX_CALL_COST_USD,
+    currentOutcome.failed && recommendedOutcome.failed ? 0 : totalActualCostUsd,
+    reservation.utcDate,
+  );
+
+  if (currentOutcome.failed && recommendedOutcome.failed) {
+    return NextResponse.json(
+      {
+        ok: false,
+        fallback: true,
+        reason: 'ai_error',
+        message:
+          'Both live comparison calls failed or timed out. Please try again in a moment.',
+      },
+      { status: 502 },
+    );
+  }
+
+  const payload: SpotCheckResponse = {
+    ok: true,
+    current: currentOutcome.side,
+    recommended: recommendedOutcome.side,
+    note: `Executed live using ${currentOutcome.side.executedModel} vs. ${recommendedOutcome.side.executedModel} as transparent tier proxies; projected cost per 1,000 calls uses catalog pricing for ${currentSpec.name} vs. ${recommendedSpec.name}.`,
+  };
+
+  return NextResponse.json(payload);
+}

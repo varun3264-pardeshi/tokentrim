@@ -17,6 +17,7 @@ import {
   TrendingDown,
 } from 'lucide-react';
 import { SaveReportPanel, type CtaIntent } from '@/components/SaveReportPanel';
+import { LiveSpotCheck } from '@/components/LiveSpotCheck';
 import {
   Bar,
   BarChart,
@@ -678,6 +679,9 @@ export function ResultsDashboard({
           ))}
         </div>
       </div>
+
+      {/* 4b. Optional Live Spot-Check (private calculator view only) */}
+      {!isPublicView && <LiveSpotCheck lines={portfolio.lines} />}
 
       {/* 5. Public View CTA or Honest CTA Tier Block */}
       {isPublicView ? (
