@@ -4,24 +4,24 @@ import { WorkloadCalculator } from '@/components/WorkloadCalculator';
 export default function HomePage() {
   return (
     <main className="relative mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
-      {/* Subtle decorative ambient top rule */}
+      {/* Premium multi-color top accent rule */}
       <div
         aria-hidden="true"
-        className="pointer-events-none mx-auto mb-10 h-px max-w-3xl bg-gradient-to-r from-transparent via-emerald-400/40 to-transparent"
+        className="pointer-events-none mx-auto mb-10 h-[2px] max-w-3xl rounded-full bg-gradient-to-r from-fuchsia-500/70 via-cyan-400/80 to-amber-400/70"
       />
 
       <header className="mb-12">
-        <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-medium tracking-wide text-emerald-200 shadow-[0_0_24px_rgba(16,185,129,0.12)]">
+        <div className="inline-flex items-center gap-2 rounded-full border border-fuchsia-400/40 bg-gradient-to-r from-fuchsia-500/15 via-violet-500/15 to-cyan-500/15 px-3.5 py-1 text-xs font-semibold tracking-wide text-fuchsia-100 shadow-[0_0_28px_rgba(168,85,247,0.22)]">
           <span
             aria-hidden="true"
-            className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"
+            className="h-2 w-2 rounded-full bg-gradient-to-tr from-fuchsia-400 via-cyan-300 to-amber-300 shadow-[0_0_10px_#22d3ee]"
           />
           TokenTrim by Meterline
         </div>
 
         <h1 className="mt-5 max-w-3xl text-[clamp(2rem,4.6vw,3.35rem)] font-bold leading-[1.08] tracking-[-0.03em] text-white">
           Cut LLM API spend with{' '}
-          <span className="bg-gradient-to-r from-emerald-300 via-emerald-400 to-sky-300 bg-clip-text text-transparent">
+          <span className="bg-gradient-to-r from-fuchsia-400 via-cyan-300 to-emerald-300 bg-clip-text text-transparent">
             verified, deterministic math.
           </span>
         </h1>
@@ -32,19 +32,19 @@ export default function HomePage() {
           across 18 verified models from 6 providers.
         </p>
 
-        {/* Compact premium trust ribbon */}
-        <ul className="mt-6 flex flex-wrap items-center gap-2.5 text-xs font-medium text-slate-300">
-          <li className="rounded-lg border border-slate-700/70 bg-slate-900/75 px-3 py-1.5">
-            <span className="font-mono text-emerald-300">18</span> models ·{' '}
-            <span className="font-mono text-emerald-300">6</span> providers
+        {/* Multi-color premium trust ribbon */}
+        <ul className="mt-6 flex flex-wrap items-center gap-2.5 text-xs font-medium text-slate-100">
+          <li className="rounded-lg border border-fuchsia-400/35 bg-fuchsia-500/10 px-3 py-1.5">
+            <span className="font-mono text-fuchsia-300">18</span> models ·{' '}
+            <span className="font-mono text-cyan-300">6</span> providers
           </li>
-          <li className="rounded-lg border border-slate-700/70 bg-slate-900/75 px-3 py-1.5">
+          <li className="rounded-lg border border-cyan-400/35 bg-cyan-500/10 px-3 py-1.5 text-cyan-100">
             Zero login required
           </li>
-          <li className="rounded-lg border border-slate-700/70 bg-slate-900/75 px-3 py-1.5">
+          <li className="rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-3 py-1.5 text-emerald-100">
             Non-double-counting waterfall
           </li>
-          <li className="rounded-lg border border-slate-700/70 bg-slate-900/75 px-3 py-1.5">
+          <li className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-1.5 text-amber-100">
             CSV import &amp; Live Spot-Check
           </li>
         </ul>
