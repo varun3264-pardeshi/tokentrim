@@ -58,9 +58,11 @@ function getNextUtcMidnightIso(now: Date = new Date()): string {
 }
 
 export function getClientIp(headers: Headers): string {
-  // Prefer platform-set headers that clients cannot spoof at the edge
-  const cfIp = headers.get('cf-connecting-ip')?.trim();
-  if (cfIp) return cfIp.slice(0, 64);
+  // Only trust cf-connecting-ip when explicitly deployed behind Cloudflare
+  if (process.env.TRUST_CLOUDFLARE_HEADERS === 'true') {
+    const cfIp = headers.get('cf-connecting-ip')?.trim();
+    if (cfIp) return cfIp.slice(0, 64);
+  }
   const vercelIp = headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
   if (vercelIp) return vercelIp.slice(0, 64);
   const realIp = headers.get('x-real-ip')?.trim();

@@ -59,7 +59,7 @@ function checkReportRateLimit(ip: string, nowMs: number = Date.now()): {
 }
 
 function generateReportId(): string {
-  return crypto.randomBytes(9).toString('base64url');
+  return crypto.randomBytes(12).toString('base64url');
 }
 
 function resolveBaseUrl(request: Request): string {

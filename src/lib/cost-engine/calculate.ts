@@ -176,10 +176,11 @@ function calculatePromptCachingSavings(
 ): number {
   const { inputPer1M, cacheWritePer1M, cacheReadPer1M } = model.pricing;
 
+  const repeatedPrefixTokens = avgInputTokens * repeatedPrefixShare;
   if (
     cacheReadPer1M === null ||
     repeatedPrefixShare <= 0 ||
-    avgInputTokens < CACHE_MIN_INPUT_TOKENS ||
+    repeatedPrefixTokens < CACHE_MIN_INPUT_TOKENS ||
     requestsPerMonth <= 0
   ) {
     return 0;
@@ -442,6 +443,10 @@ export function calculateWorkloadLine(
           targetModel: routingSmallModel,
         };
         routingRationale = `Routes an estimated ${Math.round(ROUTING_EASY_SHARE * 100)}% of routine requests from ${recommendedModel.name} to ${routingSmallModel.name} on post-cache, post-batch spend while keeping ${Math.round((1 - ROUTING_EASY_SHARE) * 100)}% on ${recommendedModel.name}.`;
+        if (line.qualityRequirement === 'must_stay_frontier') {
+          routingRationale +=
+            ' Note: this is a heuristic for routine boilerplate — set to 0% if strict frontier-only output is required.';
+        }
       } else {
         routingRationale = `Not applied: routing to ${routingSmallModel.name} does not reduce post-batch spend compared to ${recommendedModel.name}.`;
       }

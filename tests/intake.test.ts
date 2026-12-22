@@ -221,6 +221,16 @@ describe('intake schema validation & safety guards', () => {
     expect(getDailySpendStatus(dayTwo).spentUsd).toBeCloseTo(1.0, 6);
 
     // Edge IP header preference & rightmost x-forwarded-for fallback
+    delete process.env.TRUST_CLOUDFLARE_HEADERS;
+    expect(
+      getClientIp(
+        new Headers({
+          'cf-connecting-ip': '198.51.100.1',
+          'x-forwarded-for': 'spoofed, 203.0.113.9',
+        }),
+      ),
+    ).toBe('203.0.113.9');
+    process.env.TRUST_CLOUDFLARE_HEADERS = 'true';
     expect(
       getClientIp(
         new Headers({
@@ -229,6 +239,7 @@ describe('intake schema validation & safety guards', () => {
         }),
       ),
     ).toBe('198.51.100.1');
+    delete process.env.TRUST_CLOUDFLARE_HEADERS;
     expect(
       getClientIp(new Headers({ 'x-forwarded-for': 'spoofed, 203.0.113.9' })),
     ).toBe('203.0.113.9');

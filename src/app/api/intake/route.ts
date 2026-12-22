@@ -145,7 +145,41 @@ async function callAnthropic(
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
-  // 1. Reject oversized payloads before parsing JSON
+  // 1. Check whether AI intake is enabled and configured BEFORE consuming rate limits or buffering body
+  const aiDisabled = process.env.DISABLE_AI_INTAKE === 'true';
+  const openaiKey = process.env.OPENAI_API_KEY?.trim();
+  const anthropicKey = process.env.ANTHROPIC_API_KEY?.trim();
+
+  if (aiDisabled || (!openaiKey && !anthropicKey)) {
+    return NextResponse.json(
+      {
+        fallback: true,
+        reason: 'ai_unavailable',
+        message:
+          'Plain-English AI intake is currently turned off on this deployment. Fill in your workload lines manually below.',
+      },
+      { status: 503 },
+    );
+  }
+
+  // 2. Per-IP rate limit BEFORE buffering request body
+  const clientIp = getClientIp(request.headers);
+  const rate = checkRateLimit(clientIp);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        fallback: true,
+        reason: 'rate_limited',
+        message: `Too many AI intake requests. Please wait ${rate.retryAfterSeconds}s or enter your workload manually below.`,
+      },
+      {
+        status: 429,
+        headers: { 'Retry-After': String(rate.retryAfterSeconds) },
+      },
+    );
+  }
+
+  // 3. Reject oversized payloads via Content-Length and buffered UTF-8 byte length before JSON parsing
   const contentLengthHeader = request.headers.get('content-length');
   const contentLength = contentLengthHeader ? Number(contentLengthHeader) : Number.NaN;
   if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BODY_BYTES) {
@@ -159,10 +193,20 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  // 2. Parse and validate request body
   let body: unknown;
   try {
-    body = await request.json();
+    const rawText = await request.text();
+    if (Buffer.byteLength(rawText, 'utf8') > MAX_REQUEST_BODY_BYTES) {
+      return NextResponse.json(
+        {
+          fallback: false,
+          reason: 'invalid_request',
+          message: 'Request body is too large. Please keep your description concise.',
+        },
+        { status: 413 },
+      );
+    }
+    body = JSON.parse(rawText);
   } catch {
     return NextResponse.json(
       {
@@ -188,41 +232,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  // 3. Check whether AI intake is enabled and configured before consuming rate limits
-  const aiDisabled = process.env.DISABLE_AI_INTAKE === 'true';
-  const openaiKey = process.env.OPENAI_API_KEY?.trim();
-  const anthropicKey = process.env.ANTHROPIC_API_KEY?.trim();
-
-  if (aiDisabled || (!openaiKey && !anthropicKey)) {
-    return NextResponse.json(
-      {
-        fallback: true,
-        reason: 'ai_unavailable',
-        message:
-          'Plain-English AI intake is currently turned off on this deployment. Fill in your workload lines manually below.',
-      },
-      { status: 503 },
-    );
-  }
-
-  // 4. Per-IP rate limit
-  const clientIp = getClientIp(request.headers);
-  const rate = checkRateLimit(clientIp);
-  if (!rate.allowed) {
-    return NextResponse.json(
-      {
-        fallback: true,
-        reason: 'rate_limited',
-        message: `Too many AI intake requests. Please wait ${rate.retryAfterSeconds}s or enter your workload manually below.`,
-      },
-      {
-        status: 429,
-        headers: { 'Retry-After': String(rate.retryAfterSeconds) },
-      },
-    );
-  }
-
-  // 5. Hard daily spend cap ($5.00 / UTC day)
+  // 4. Hard daily spend cap ($5.00 / UTC day)
   const reservation = reserveDailySpend(ESTIMATED_MAX_CALL_COST_USD);
   if (!reservation.allowed) {
     return NextResponse.json(
