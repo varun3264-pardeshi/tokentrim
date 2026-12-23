@@ -8,7 +8,7 @@ import type {
 export const INTAKE_MAX_INPUT_LENGTH = 2000;
 export const INTAKE_MIN_INPUT_LENGTH = 10;
 export const INTAKE_MAX_LINES = 8;
-export const INTAKE_TIMEOUT_MS = 15_000;
+export const INTAKE_TIMEOUT_MS = 25_000;
 
 export const VALID_MODEL_IDS = MODEL_CATALOG.map((m) => m.id) as [
   string,

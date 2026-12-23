@@ -161,25 +161,26 @@ function cleanEnvKey(raw: string | undefined): string | undefined {
 }
 
 const GEMINI_FALLBACK_MODELS = [
-  'gemini-2.5-flash',
   'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
   'gemini-2.0-flash',
+  'gemini-2.0-flash-lite',
 ] as const;
 
-async function discoverGeminiModel(
+async function discoverGeminiModels(
   apiKey: string,
   signal: AbortSignal,
-): Promise<string | null> {
+): Promise<string[]> {
   try {
     const res = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models?pageSize=50',
+      'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100',
       {
         method: 'GET',
         signal,
         headers: { 'x-goog-api-key': apiKey },
       },
     );
-    if (!res.ok) return null;
+    if (!res.ok) return [];
     const data = (await res.json()) as {
       models?: Array<{
         name?: string;
@@ -199,17 +200,23 @@ async function discoverGeminiModel(
           !id.includes('image') &&
           !id.includes('audio') &&
           !id.includes('veo') &&
-          !id.includes('robotics'),
+          !id.includes('robotics') &&
+          !id.includes('computer-use'),
       );
-    // Prefer flash / flash-lite models for fast JSON extraction
-    return (
-      eligible.find((id) => id.includes('flash')) ??
-      eligible[0] ??
-      null
+    // Prioritize lite/flash models first (less congested than flagship models), then others
+    const flashLite = eligible.filter((id) => id.includes('flash-lite'));
+    const flash = eligible.filter(
+      (id) => id.includes('flash') && !id.includes('flash-lite'),
     );
+    const other = eligible.filter((id) => !id.includes('flash'));
+    return Array.from(new Set([...flashLite, ...flash, ...other])).slice(0, 8);
   } catch {
-    return null;
+    return [];
   }
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function invokeGeminiModel(
@@ -296,9 +303,15 @@ async function callGemini(
   signal: AbortSignal,
 ): Promise<ProviderCallResult> {
   const configuredModel = process.env.INTAKE_MODEL?.trim();
-  const candidates: string[] = configuredModel
-    ? [configuredModel, ...GEMINI_FALLBACK_MODELS.filter((m) => m !== configuredModel)]
-    : [...GEMINI_FALLBACK_MODELS];
+  // Query live models first so we try real, non-retired models on this key right away
+  const discovered = await discoverGeminiModels(apiKey, signal);
+  const candidates = Array.from(
+    new Set([
+      ...(configuredModel ? [configuredModel] : []),
+      ...discovered,
+      ...GEMINI_FALLBACK_MODELS,
+    ]),
+  ).slice(0, 6);
 
   let lastStatus = 500;
   let lastErrorCode = '';
@@ -308,21 +321,18 @@ async function callGemini(
     if (attempt.ok) return attempt.result;
     lastStatus = attempt.status;
     lastErrorCode = attempt.errorCode;
+
     // Stop immediately on auth/key errors (401/403)
     if (attempt.status === 401 || attempt.status === 403) {
       throw new Error(
         `Gemini API status ${attempt.status}${lastErrorCode ? ` (${lastErrorCode})` : ''}`,
       );
     }
-  }
 
-  // Dynamic fallback: query live available models for this API key so retired model names never 404
-  const discovered = await discoverGeminiModel(apiKey, signal);
-  if (discovered && !candidates.includes(discovered)) {
-    const attempt = await invokeGeminiModel(discovered, description, apiKey, signal);
-    if (attempt.ok) return attempt.result;
-    lastStatus = attempt.status;
-    lastErrorCode = attempt.errorCode;
+    // Brief backoff before trying the next available model on transient 503/429
+    if (attempt.status === 503 || attempt.status === 429) {
+      await sleepMs(400);
+    }
   }
 
   throw new Error(
