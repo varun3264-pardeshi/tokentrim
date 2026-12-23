@@ -5,7 +5,7 @@ TokenTrim is a deterministic LLM API cost optimizer built for engineering teams 
 ## Live Deployed URL & Screenshots
 
 - **Live Deployed URL:** https://tokentrim-psi-seven.vercel.app
-- **Demo Video:** `[Upload the unzipped .mp4 from Recording 2026-12-23 163558.zip to YouTube Unlisted / Loom / Google Drive and paste the public link here]`
+- **Demo Video:** https://drive.google.com/file/d/1u6GQ92pNINgZeof7bzz15EiuEWMIat36/view?usp=sharing
 
 ### Live Application Screenshots (`tokentrim-psi-seven.vercel.app`)
 
