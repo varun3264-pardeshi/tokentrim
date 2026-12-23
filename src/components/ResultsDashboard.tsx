@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { SaveReportPanel, type CtaIntent } from '@/components/SaveReportPanel';
 import { LiveSpotCheck } from '@/components/LiveSpotCheck';
+import { AdvancedCharts } from '@/components/AdvancedCharts';
 import {
   Bar,
   BarChart,
@@ -680,6 +681,9 @@ export function ResultsDashboard({
           ))}
         </div>
       </div>
+
+      {/* 4a. Advanced Charts: 12-Month Cumulative Projection + Savings Mix Donut */}
+      <AdvancedCharts portfolio={portfolio} />
 
       {/* 4b. Optional Live Spot-Check (private calculator view only) */}
       {!isPublicView && <LiveSpotCheck lines={portfolio.lines} />}
