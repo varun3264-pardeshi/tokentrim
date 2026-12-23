@@ -1,96 +1,288 @@
+import {
+  ArrowRight,
+  BarChart3,
+  Calculator,
+  CheckCircle2,
+  Cpu,
+  FileSpreadsheet,
+  HelpCircle,
+  Home,
+  Layers,
+  ShieldCheck,
+  Sparkles,
+  Zap,
+} from 'lucide-react';
 import { LandingFaqSection } from '@/components/LandingFaqSection';
 import { WorkloadCalculator } from '@/components/WorkloadCalculator';
 
+const NAV_ITEMS = [
+  { label: 'Home', href: '#top', icon: Home, active: true },
+  { label: 'AI Intake', href: '#intake-heading', icon: Sparkles, active: false },
+  {
+    label: 'Cost Calculator',
+    href: '#workload-lines-heading',
+    icon: Calculator,
+    active: false,
+  },
+  { label: 'FAQ & Privacy', href: '#faq-heading', icon: HelpCircle, active: false },
+] as const;
+
+const KPI_CARDS = [
+  {
+    value: '18',
+    label: 'Verified Models',
+    icon: Layers,
+    ring: 'border-violet-400/35 bg-violet-500/15 text-violet-300',
+  },
+  {
+    value: '6',
+    label: 'LLM Providers',
+    icon: Cpu,
+    ring: 'border-blue-400/35 bg-blue-500/15 text-blue-300',
+  },
+  {
+    value: '5 Levers',
+    label: 'Non-Overlapping',
+    icon: Zap,
+    ring: 'border-cyan-400/35 bg-cyan-500/15 text-cyan-300',
+  },
+  {
+    value: 'Zero Login',
+    label: 'Private by Default',
+    icon: ShieldCheck,
+    ring: 'border-indigo-400/35 bg-indigo-500/15 text-indigo-300',
+  },
+] as const;
+
 export default function HomePage() {
   return (
-    <main className="relative mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
-      {/* Minimal Credex Top Nav Pill */}
-      <nav
-        aria-label="Primary"
-        className="credex-fade-up mb-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E6E4DC] bg-white px-5 py-3 shadow-[0_6px_24px_-12px_rgba(20,107,80,0.12)]"
+    <div id="top" className="min-h-screen lg:grid lg:grid-cols-[248px_1fr]">
+      {/* Premium Left SaaS Sidebar (Desktop) */}
+      <aside
+        aria-label="Dashboard navigation"
+        className="hidden flex-col justify-between border-r border-violet-500/20 bg-[#050716]/85 px-4 py-6 backdrop-blur-xl lg:sticky lg:top-0 lg:flex lg:h-screen"
       >
-        <div className="flex items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className="credex-orb inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-white"
-          >
-            C
-          </span>
-          <div className="leading-tight">
-            <span className="block text-sm font-bold tracking-tight text-[#202522]">
-              Credex <span className="font-medium text-[#8A918B]">· TokenTrim</span>
+        <div>
+          {/* Brand Logo */}
+          <div className="flex items-center gap-3 px-2">
+            <span
+              aria-hidden="true"
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 via-purple-600 to-blue-500 text-sm font-bold text-white shadow-[0_0_24px_rgba(139,92,246,0.6)]"
+            >
+              T
             </span>
-            <span className="block text-[11px] font-medium text-[#20A477]">
-              AI Cost Intelligence
-            </span>
+            <div className="leading-tight">
+              <span className="block text-base font-bold tracking-tight text-white">
+                TokenTrim
+              </span>
+              <span className="block text-[11px] font-medium text-slate-400">
+                AI Cost Intelligence
+              </span>
+            </div>
+          </div>
+
+          {/* Nav Links */}
+          <nav className="mt-7 space-y-1.5">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <a
+                  key={item.label}
+                  href={item.href}
+                  className={
+                    item.active
+                      ? 'flex items-center gap-3 rounded-xl border border-violet-400/45 bg-gradient-to-r from-violet-600/35 via-purple-600/25 to-blue-500/20 px-3.5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_-6px_rgba(139,92,246,0.6)] transition'
+                      : 'flex items-center gap-3 rounded-xl border border-transparent px-3.5 py-2.5 text-sm font-medium text-slate-300 transition hover:border-violet-500/25 hover:bg-violet-500/10 hover:text-white'
+                  }
+                >
+                  <Icon className="h-4 w-4 text-violet-300" aria-hidden="true" />
+                  {item.label}
+                </a>
+              );
+            })}
+          </nav>
+
+          {/* Operational Status */}
+          <div className="mt-8 border-t border-violet-500/15 pt-5 px-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Status
+            </div>
+            <div className="mt-2 flex items-center gap-2 text-xs font-medium text-slate-200">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"
+              />
+              All Systems Operational
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-medium">
-          <a
-            href="#intake-heading"
-            className="rounded-full bg-[#146B50] px-4 py-2 text-white shadow-sm transition hover:bg-[#0F523D]"
-          >
-            Calculator
-          </a>
-          <a
-            href="#faq-heading"
-            className="rounded-full border border-[#E6E4DC] bg-[#F8F7F2] px-4 py-2 text-[#202522] transition hover:border-[#20A477]/40 hover:bg-[#E6F6F0]"
-          >
-            FAQ
-          </a>
-        </div>
-      </nav>
-
-      {/* Clean Minimal Hero with Floating AI Orb */}
-      <header className="credex-fade-up-delay mb-10 grid items-center gap-6 rounded-3xl border border-[#E6E4DC] bg-white p-6 shadow-[0_14px_40px_-18px_rgba(20,107,80,0.16)] sm:grid-cols-[1fr_auto] sm:p-10">
-        <div>
-          <span className="credex-pill-shimmer inline-flex items-center gap-2 rounded-full border border-[#20A477]/30 px-3.5 py-1 text-xs font-semibold text-[#146B50]">
-            <span
-              aria-hidden="true"
-              className="h-2 w-2 rounded-full bg-[#20A477]"
-            />
-            Minimal · AI-Powered · Zero Login
-          </span>
-
-          <h1 className="mt-4 text-[clamp(2rem,4.4vw,3.15rem)] font-bold leading-[1.08] tracking-[-0.03em] text-[#202522]">
-            Spend less on AI.{' '}
-            <span className="text-[#146B50]">Build more with intelligence.</span>
-          </h1>
-
-          <p className="mt-3 max-w-xl text-base leading-relaxed text-[#5C655F]">
-            Compare 18 models across 6 providers in seconds—no spreadsheets, no
-            double-counting, no guesswork.
+        {/* Bottom Provider Coverage Card */}
+        <div className="rounded-2xl border border-violet-500/30 bg-gradient-to-br from-violet-950/60 via-[#0d122e] to-blue-950/50 p-4 shadow-[0_0_28px_-10px_rgba(139,92,246,0.45)]">
+          <div className="flex items-center justify-between text-xs font-semibold text-white">
+            <span className="inline-flex items-center gap-1.5">
+              <BarChart3 className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
+              Meterline Engine
+            </span>
+            <span className="font-mono text-[11px] text-violet-300">6/6</span>
+          </div>
+          <p className="mt-1 text-[11px] text-slate-400">
+            OpenAI · Anthropic · Gemini · Mistral · DeepSeek · Together
           </p>
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+            <div className="h-full w-full rounded-full bg-gradient-to-r from-violet-500 via-purple-400 to-cyan-400" />
+          </div>
+        </div>
+      </aside>
 
-          <ul className="mt-5 flex flex-wrap items-center gap-2 text-xs font-semibold">
-            <li className="rounded-full border border-[#20A477]/30 bg-[#E6F6F0] px-3 py-1 text-[#146B50]">
-              18 Models · 6 Providers
-            </li>
-            <li className="rounded-full border border-[#F2A65A]/50 bg-[#FFF4E8] px-3 py-1 text-[#9A5718]">
-              Live Spot-Check &amp; CSV Import
-            </li>
-          </ul>
+      {/* Main Dashboard Workspace */}
+      <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-8 sm:py-8">
+        {/* Top Bar */}
+        <div className="tt-fade-up mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-violet-500/15 pb-5">
+          <div>
+            <div className="flex items-center gap-2 lg:hidden">
+              <span
+                aria-hidden="true"
+                className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-blue-500 text-xs font-bold text-white"
+              >
+                T
+              </span>
+              <span className="text-sm font-bold text-white">TokenTrim</span>
+            </div>
+            <p className="mt-1 text-lg font-bold tracking-tight text-white sm:text-xl">
+              TokenTrim by Meterline
+            </p>
+            <p className="text-xs text-slate-400 sm:text-sm">
+              Optimize your LLM costs with AI, data, and deterministic confidence.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <a
+              href="#intake-heading"
+              className="rounded-xl border border-violet-500/30 bg-[#0d122e]/90 px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-cyan-400/50 hover:text-white"
+            >
+              AI Intake
+            </a>
+            <a
+              href="#workload-lines-heading"
+              className="tt-neon-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white"
+            >
+              Calculator
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          </div>
         </div>
 
-        {/* Floating AI Assistant Orb inspired by Fynix reference */}
-        <div
-          aria-hidden="true"
-          className="hidden flex-col items-center justify-center rounded-2xl border border-[#E6E4DC] bg-[#F8F7F2] px-8 py-7 sm:flex"
-        >
-          <div className="credex-orb h-20 w-20 rounded-full" />
-          <span className="mt-4 text-xs font-semibold text-[#202522]">
-            Deterministic Engine
-          </span>
-          <span className="mt-0.5 text-[11px] font-medium text-[#20A477]">
-            5 Non-Overlapping Levers
-          </span>
+        {/* Glowing Glassmorphic Hero Banner */}
+        <header className="tt-hero-glass tt-fade-up relative mb-6 overflow-hidden rounded-3xl p-6 sm:p-9">
+          <div className="relative z-10 grid items-center gap-8 md:grid-cols-[1fr_220px]">
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full border border-violet-400/40 bg-violet-500/15 px-3.5 py-1 text-xs font-semibold text-violet-200">
+                <Zap className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                Minimal · AI-Powered · Zero Login
+              </span>
+
+              <h1 className="mt-4 text-[clamp(2.1rem,4.6vw,3.35rem)] font-extrabold leading-[1.06] tracking-[-0.03em] text-white">
+                Spend less{' '}
+                <span className="bg-gradient-to-r from-violet-300 via-blue-400 to-cyan-300 bg-clip-text text-transparent">
+                  on AI.
+                </span>
+              </h1>
+
+              <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
+                Compare 18 models across 6 providers in seconds — no
+                spreadsheets, no double-counting, no guesswork.
+              </p>
+
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <a
+                  href="#workload-lines-heading"
+                  className="tt-neon-btn inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white"
+                >
+                  <Layers className="h-4 w-4" aria-hidden="true" />
+                  Compare Models
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </a>
+                <a
+                  href="#intake-heading"
+                  className="inline-flex items-center gap-2 rounded-xl border border-violet-400/35 bg-[#090d24]/80 px-4 py-2.5 text-sm font-medium text-slate-100 backdrop-blur-md transition hover:border-cyan-400/50 hover:bg-violet-500/15"
+                >
+                  <FileSpreadsheet className="h-4 w-4 text-cyan-300" aria-hidden="true" />
+                  Live Spot-Check &amp; CSV Import
+                </a>
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-300">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
+                  18 Models
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
+                  6 Providers
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
+                  Verified Pricing
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
+                  CSV Import
+                </span>
+              </div>
+            </div>
+
+            {/* Floating Glowing 3D Orb Card */}
+            <div
+              aria-hidden="true"
+              className="hidden flex-col items-center justify-center rounded-2xl border border-violet-400/40 bg-gradient-to-b from-violet-500/20 via-indigo-950/60 to-blue-950/60 p-6 text-center backdrop-blur-xl shadow-[0_0_40px_-10px_rgba(139,92,246,0.5)] md:flex"
+            >
+              <div className="relative flex items-center justify-center py-2">
+                <div className="tt-neon-orb h-20 w-20 rounded-full" />
+                <div className="tt-orb-ring absolute -bottom-1 h-4 w-24 rounded-full" />
+              </div>
+              <span className="mt-5 text-sm font-bold text-white">
+                Deterministic Engine
+              </span>
+              <span className="mt-1 text-[11px] font-medium text-cyan-200">
+                5 Non-Overlapping Levers
+              </span>
+            </div>
+          </div>
+        </header>
+
+        {/* 4 Compact Glass KPI Cards */}
+        <div className="tt-fade-up mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+          {KPI_CARDS.map((card) => {
+            const Icon = card.icon;
+            return (
+              <div
+                key={card.label}
+                className="flex items-center gap-3 rounded-2xl border border-violet-500/25 bg-[#0e1330]/80 p-4 backdrop-blur-xl transition hover:border-cyan-400/45"
+              >
+                <span
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${card.ring}`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <div className="truncate font-mono text-base font-bold text-white sm:text-lg">
+                    {card.value}
+                  </div>
+                  <div className="truncate text-xs text-slate-400">
+                    {card.label}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
-      </header>
 
-      <WorkloadCalculator />
+        <WorkloadCalculator />
 
-      <LandingFaqSection />
-    </main>
+        <LandingFaqSection />
+      </main>
+    </div>
   );
 }
