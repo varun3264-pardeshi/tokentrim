@@ -152,14 +152,15 @@ main input[type="range"] {
 /* Hero glowing wave backdrop */
 .tt-hero-glass {
   background:
-    radial-gradient(ellipse 60% 70% at 82% 20%, rgba(56, 189, 248, 0.32), transparent 62%),
-    radial-gradient(ellipse 55% 70% at 55% 95%, rgba(139, 92, 246, 0.34), transparent 60%),
-    linear-gradient(135deg, rgba(20, 25, 58, 0.88) 0%, rgba(10, 14, 34, 0.92) 100%);
-  border: 1px solid rgba(139, 92, 246, 0.38);
+    radial-gradient(ellipse 65% 80% at 88% 12%, rgba(56, 189, 248, 0.38), transparent 60%),
+    radial-gradient(ellipse 60% 75% at 58% 95%, rgba(147, 51, 234, 0.42), transparent 58%),
+    radial-gradient(ellipse 45% 55% at 12% 20%, rgba(79, 70, 229, 0.24), transparent 62%),
+    linear-gradient(135deg, #0b0e28 0%, #070a1e 55%, #0d1033 100%);
+  border: 1px solid rgba(139, 92, 246, 0.45);
   box-shadow:
-    0 1px 0 0 rgba(255, 255, 255, 0.08) inset,
-    0 24px 60px -24px rgba(59, 130, 246, 0.38),
-    0 0 42px -16px rgba(139, 92, 246, 0.45);
+    0 1px 0 0 rgba(196, 181, 253, 0.22) inset,
+    0 28px 70px -24px rgba(59, 130, 246, 0.45),
+    0 0 54px -14px rgba(139, 92, 246, 0.55);
 }
 
 /* 3D Glowing Royal Purple → Electric Blue Orb */

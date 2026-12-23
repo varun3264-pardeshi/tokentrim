@@ -176,6 +176,56 @@ export default function HomePage() {
 
         {/* Glowing Glassmorphic Hero Banner */}
         <header className="tt-hero-glass tt-fade-up relative mb-6 overflow-hidden rounded-3xl p-6 sm:p-9">
+          {/* Top neon border light-streak */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-10 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-fuchsia-400/90 to-transparent"
+          />
+
+          {/* Sweeping luminous Royal Purple + Electric Blue silk-wave ribbons (exact mockup vibe) */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 900 360"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-0 h-full w-full opacity-90"
+          >
+            <defs>
+              <linearGradient id="tt-wave-1" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#7c3aed" stopOpacity="0" />
+                <stop offset="35%" stopColor="#9333ea" stopOpacity="0.65" />
+                <stop offset="70%" stopColor="#3b82f6" stopOpacity="0.85" />
+                <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.95" />
+              </linearGradient>
+              <linearGradient id="tt-wave-2" x1="15%" y1="100%" x2="95%" y2="10%">
+                <stop offset="0%" stopColor="#c084fc" stopOpacity="0" />
+                <stop offset="45%" stopColor="#7c3aed" stopOpacity="0.55" />
+                <stop offset="85%" stopColor="#22d3ee" stopOpacity="0.7" />
+                <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
+              </linearGradient>
+              <filter id="tt-wave-glow" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="14" />
+              </filter>
+            </defs>
+            <path
+              d="M 240 360 C 420 310, 520 120, 900 10 L 900 120 C 640 200, 540 330, 380 360 Z"
+              fill="url(#tt-wave-1)"
+              filter="url(#tt-wave-glow)"
+            />
+            <path
+              d="M 320 360 C 500 280, 620 140, 900 55"
+              fill="none"
+              stroke="url(#tt-wave-2)"
+              strokeWidth="4"
+            />
+            <path
+              d="M 270 360 C 460 300, 580 110, 900 18"
+              fill="none"
+              stroke="url(#tt-wave-1)"
+              strokeWidth="2.5"
+              opacity="0.9"
+            />
+          </svg>
+
           <div className="relative z-10 grid items-center gap-8 md:grid-cols-[1fr_220px]">
             <div>
               <span className="inline-flex items-center gap-2 rounded-full border border-violet-400/40 bg-violet-500/15 px-3.5 py-1 text-xs font-semibold text-violet-200">
