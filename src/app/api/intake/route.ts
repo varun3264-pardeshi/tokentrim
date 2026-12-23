@@ -162,26 +162,74 @@ function cleanEnvKey(raw: string | undefined): string | undefined {
 
 const GEMINI_FALLBACK_MODELS = [
   'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
   'gemini-2.0-flash',
-  'gemini-2.0-flash-lite',
-  'gemini-1.5-flash',
 ] as const;
 
-async function callGemini(
+async function discoverGeminiModel(
+  apiKey: string,
+  signal: AbortSignal,
+): Promise<string | null> {
+  try {
+    const res = await fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models?pageSize=50',
+      {
+        method: 'GET',
+        signal,
+        headers: { 'x-goog-api-key': apiKey },
+      },
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      models?: Array<{
+        name?: string;
+        supportedGenerationMethods?: string[];
+      }>;
+    };
+    const eligible = (data.models ?? [])
+      .filter((m) =>
+        m.supportedGenerationMethods?.includes('generateContent'),
+      )
+      .map((m) => (m.name ?? '').replace(/^models\//, ''))
+      .filter(
+        (id) =>
+          id.startsWith('gemini-') &&
+          !id.includes('embedding') &&
+          !id.includes('tts') &&
+          !id.includes('image') &&
+          !id.includes('audio') &&
+          !id.includes('veo') &&
+          !id.includes('robotics'),
+      );
+    // Prefer flash / flash-lite models for fast JSON extraction
+    return (
+      eligible.find((id) => id.includes('flash')) ??
+      eligible[0] ??
+      null
+    );
+  } catch {
+    return null;
+  }
+}
+
+async function invokeGeminiModel(
+  model: string,
   description: string,
   apiKey: string,
   signal: AbortSignal,
-): Promise<ProviderCallResult> {
-  const configuredModel = process.env.INTAKE_MODEL?.trim();
-  const modelsToTry = configuredModel
-    ? [configuredModel]
-    : [...GEMINI_FALLBACK_MODELS];
-
-  let lastStatus = 500;
-  let lastErrorCode = '';
-  for (const model of modelsToTry) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const bodyPayload: Record<string, unknown> = {
+): Promise<
+  | { ok: true; result: ProviderCallResult }
+  | { ok: false; status: number; errorCode: string }
+> {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
+    body: JSON.stringify({
       systemInstruction: {
         parts: [{ text: INTAKE_SYSTEM_PROMPT }],
       },
@@ -196,68 +244,90 @@ async function callGemini(
         maxOutputTokens: 2048,
         responseMimeType: 'application/json',
       },
-    };
+    }),
+  });
 
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      signal,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify(bodyPayload),
-    });
-
-    if (!response.ok) {
-      lastStatus = response.status;
-      try {
-        const errJson = (await response.json()) as {
-          error?: { status?: string; message?: string };
-        };
-        lastErrorCode = errJson.error?.status ?? '';
-      } catch {
-        lastErrorCode = '';
-      }
-      // Try next fallback model on 404 (model unavailable), 429 (quota), or 503 (overloaded)
-      if (
-        (response.status === 404 || response.status === 429 || response.status === 503) &&
-        modelsToTry.length > 1
-      ) {
-        continue;
-      }
-      throw new Error(
-        `Gemini API status ${response.status}${lastErrorCode ? ` (${lastErrorCode})` : ''}`,
-      );
-    }
-
-    const data = (await response.json()) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string; thought?: boolean }> };
-      }>;
-      usageMetadata?: {
-        promptTokenCount?: number;
-        candidatesTokenCount?: number;
+  if (!response.ok) {
+    let errorCode = '';
+    try {
+      const errJson = (await response.json()) as {
+        error?: { status?: string };
       };
-    };
-
-    const rawText =
-      data.candidates?.[0]?.content?.parts
-        ?.filter((p) => !p.thought)
-        .map((p) => p.text ?? '')
-        .join('') ?? '';
-    const inputTokens = data.usageMetadata?.promptTokenCount ?? 1200;
-    const outputTokens = data.usageMetadata?.candidatesTokenCount ?? 400;
-    const rates = getParserRates(model, {
-      input: GEMINI_PARSER_INPUT_PER_1M,
-      output: GEMINI_PARSER_OUTPUT_PER_1M,
-    });
-    const actualCostUsd =
-      (inputTokens * rates.input + outputTokens * rates.output) / 1_000_000;
-
-    return { rawText, actualCostUsd, provider: 'google', model };
+      errorCode = errJson.error?.status ?? '';
+    } catch {
+      errorCode = '';
+    }
+    return { ok: false, status: response.status, errorCode };
   }
 
-  throw new Error(`Gemini API responded with status ${lastStatus}`);
+  const data = (await response.json()) as {
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+    }>;
+    usageMetadata?: {
+      promptTokenCount?: number;
+      candidatesTokenCount?: number;
+    };
+  };
+
+  const rawText =
+    data.candidates?.[0]?.content?.parts
+      ?.filter((p) => !p.thought)
+      .map((p) => p.text ?? '')
+      .join('') ?? '';
+  const inputTokens = data.usageMetadata?.promptTokenCount ?? 1200;
+  const outputTokens = data.usageMetadata?.candidatesTokenCount ?? 400;
+  const rates = getParserRates(model, {
+    input: GEMINI_PARSER_INPUT_PER_1M,
+    output: GEMINI_PARSER_OUTPUT_PER_1M,
+  });
+  const actualCostUsd =
+    (inputTokens * rates.input + outputTokens * rates.output) / 1_000_000;
+
+  return {
+    ok: true,
+    result: { rawText, actualCostUsd, provider: 'google', model },
+  };
+}
+
+async function callGemini(
+  description: string,
+  apiKey: string,
+  signal: AbortSignal,
+): Promise<ProviderCallResult> {
+  const configuredModel = process.env.INTAKE_MODEL?.trim();
+  const candidates: string[] = configuredModel
+    ? [configuredModel, ...GEMINI_FALLBACK_MODELS.filter((m) => m !== configuredModel)]
+    : [...GEMINI_FALLBACK_MODELS];
+
+  let lastStatus = 500;
+  let lastErrorCode = '';
+
+  for (const model of candidates) {
+    const attempt = await invokeGeminiModel(model, description, apiKey, signal);
+    if (attempt.ok) return attempt.result;
+    lastStatus = attempt.status;
+    lastErrorCode = attempt.errorCode;
+    // Stop immediately on auth/key errors (401/403)
+    if (attempt.status === 401 || attempt.status === 403) {
+      throw new Error(
+        `Gemini API status ${attempt.status}${lastErrorCode ? ` (${lastErrorCode})` : ''}`,
+      );
+    }
+  }
+
+  // Dynamic fallback: query live available models for this API key so retired model names never 404
+  const discovered = await discoverGeminiModel(apiKey, signal);
+  if (discovered && !candidates.includes(discovered)) {
+    const attempt = await invokeGeminiModel(discovered, description, apiKey, signal);
+    if (attempt.ok) return attempt.result;
+    lastStatus = attempt.status;
+    lastErrorCode = attempt.errorCode;
+  }
+
+  throw new Error(
+    `Gemini API status ${lastStatus}${lastErrorCode ? ` (${lastErrorCode})` : ''}`,
+  );
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
