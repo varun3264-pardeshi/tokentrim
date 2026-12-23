@@ -163,7 +163,8 @@ function cleanEnvKey(raw: string | undefined): string | undefined {
 const GEMINI_FALLBACK_MODELS = [
   'gemini-2.5-flash',
   'gemini-2.0-flash',
-  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash-lite',
+  'gemini-1.5-flash',
 ] as const;
 
 async function callGemini(
@@ -177,17 +178,25 @@ async function callGemini(
     : [...GEMINI_FALLBACK_MODELS];
 
   let lastStatus = 500;
+  let lastErrorCode = '';
   for (const model of modelsToTry) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const isGemini25 = model.startsWith('gemini-2.5');
-    const generationConfig: Record<string, unknown> = {
-      temperature: 0,
-      maxOutputTokens: 2048,
-      responseMimeType: 'application/json',
+    const bodyPayload: Record<string, unknown> = {
+      systemInstruction: {
+        parts: [{ text: INTAKE_SYSTEM_PROMPT }],
+      },
+      contents: [
+        {
+          role: 'user',
+          parts: [{ text: buildIntakeUserPrompt(description) }],
+        },
+      ],
+      generationConfig: {
+        temperature: 0,
+        maxOutputTokens: 2048,
+        responseMimeType: 'application/json',
+      },
     };
-    if (isGemini25) {
-      generationConfig.thinkingConfig = { thinkingBudget: 0 };
-    }
 
     const response = await fetch(endpoint, {
       method: 'POST',
@@ -196,27 +205,29 @@ async function callGemini(
         'Content-Type': 'application/json',
         'x-goog-api-key': apiKey,
       },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: INTAKE_SYSTEM_PROMPT }],
-        },
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: buildIntakeUserPrompt(description) }],
-          },
-        ],
-        generationConfig,
-      }),
+      body: JSON.stringify(bodyPayload),
     });
 
     if (!response.ok) {
       lastStatus = response.status;
-      // Try next fallback model on 404 (model unavailable) or 429 (model rate-limited)
-      if ((response.status === 404 || response.status === 429) && modelsToTry.length > 1) {
+      try {
+        const errJson = (await response.json()) as {
+          error?: { status?: string; message?: string };
+        };
+        lastErrorCode = errJson.error?.status ?? '';
+      } catch {
+        lastErrorCode = '';
+      }
+      // Try next fallback model on 404 (model unavailable), 429 (quota), or 503 (overloaded)
+      if (
+        (response.status === 404 || response.status === 429 || response.status === 503) &&
+        modelsToTry.length > 1
+      ) {
         continue;
       }
-      throw new Error(`Gemini API responded with status ${response.status}`);
+      throw new Error(
+        `Gemini API status ${response.status}${lastErrorCode ? ` (${lastErrorCode})` : ''}`,
+      );
     }
 
     const data = (await response.json()) as {
@@ -380,13 +391,16 @@ export async function POST(request: Request): Promise<NextResponse> {
     reconcileDailySpend(ESTIMATED_MAX_CALL_COST_USD, 0, reservation.utcDate);
 
     const isTimeout = err instanceof Error && err.name === 'AbortError';
+    const safeStatusMatch =
+      err instanceof Error ? err.message.match(/status (\d{3}(?: \([A-Z_]+\))?)/) : null;
+    const statusHint = safeStatusMatch ? ` (${safeStatusMatch[1]})` : '';
     return NextResponse.json(
       {
         fallback: true,
         reason: isTimeout ? 'ai_timeout' : 'ai_error',
         message: isTimeout
-          ? 'The AI parser timed out after 10 seconds. Please enter your workload manually below.'
-          : 'Could not reach the AI parser right now. Please enter your workload manually below.',
+          ? 'The AI parser timed out. Please enter your workload manually below.'
+          : `Could not reach the AI parser right now${statusHint}. Please enter your workload manually below.`,
       },
       { status: isTimeout ? 504 : 502 },
     );
