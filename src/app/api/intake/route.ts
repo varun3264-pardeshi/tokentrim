@@ -23,7 +23,6 @@ interface ProviderCallResult {
 
 const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 const DEFAULT_ANTHROPIC_MODEL = 'claude-3-5-haiku-latest';
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 const MAX_REQUEST_BODY_BYTES = 8192;
 
 // Conservative token rates for spend tracking on parser models (USD per 1M tokens)
@@ -155,77 +154,111 @@ async function callAnthropic(
   return { rawText, actualCostUsd, provider: 'anthropic', model };
 }
 
+function cleanEnvKey(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw.trim().replace(/^['"]|['"]$/g, '').trim();
+  return cleaned || undefined;
+}
+
+const GEMINI_FALLBACK_MODELS = [
+  'gemini-2.5-flash',
+  'gemini-2.0-flash',
+  'gemini-2.5-flash-lite',
+] as const;
+
 async function callGemini(
   description: string,
   apiKey: string,
   signal: AbortSignal,
 ): Promise<ProviderCallResult> {
-  const model = process.env.INTAKE_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    signal,
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey,
-    },
-    body: JSON.stringify({
-      systemInstruction: {
-        parts: [{ text: INTAKE_SYSTEM_PROMPT }],
-      },
-      contents: [
-        {
-          role: 'user',
-          parts: [{ text: buildIntakeUserPrompt(description) }],
-        },
-      ],
-      generationConfig: {
-        temperature: 0,
-        maxOutputTokens: 1200,
-        responseMimeType: 'application/json',
-      },
-    }),
-  });
+  const configuredModel = process.env.INTAKE_MODEL?.trim();
+  const modelsToTry = configuredModel
+    ? [configuredModel]
+    : [...GEMINI_FALLBACK_MODELS];
 
-  if (!response.ok) {
-    throw new Error(`Gemini API responded with status ${response.status}`);
+  let lastStatus = 500;
+  for (const model of modelsToTry) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const isGemini25 = model.startsWith('gemini-2.5');
+    const generationConfig: Record<string, unknown> = {
+      temperature: 0,
+      maxOutputTokens: 2048,
+      responseMimeType: 'application/json',
+    };
+    if (isGemini25) {
+      generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    }
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: INTAKE_SYSTEM_PROMPT }],
+        },
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: buildIntakeUserPrompt(description) }],
+          },
+        ],
+        generationConfig,
+      }),
+    });
+
+    if (!response.ok) {
+      lastStatus = response.status;
+      // Try next fallback model on 404 (model unavailable) or 429 (model rate-limited)
+      if ((response.status === 404 || response.status === 429) && modelsToTry.length > 1) {
+        continue;
+      }
+      throw new Error(`Gemini API responded with status ${response.status}`);
+    }
+
+    const data = (await response.json()) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+      }>;
+      usageMetadata?: {
+        promptTokenCount?: number;
+        candidatesTokenCount?: number;
+      };
+    };
+
+    const rawText =
+      data.candidates?.[0]?.content?.parts
+        ?.filter((p) => !p.thought)
+        .map((p) => p.text ?? '')
+        .join('') ?? '';
+    const inputTokens = data.usageMetadata?.promptTokenCount ?? 1200;
+    const outputTokens = data.usageMetadata?.candidatesTokenCount ?? 400;
+    const rates = getParserRates(model, {
+      input: GEMINI_PARSER_INPUT_PER_1M,
+      output: GEMINI_PARSER_OUTPUT_PER_1M,
+    });
+    const actualCostUsd =
+      (inputTokens * rates.input + outputTokens * rates.output) / 1_000_000;
+
+    return { rawText, actualCostUsd, provider: 'google', model };
   }
 
-  const data = (await response.json()) as {
-    candidates?: Array<{
-      content?: { parts?: Array<{ text?: string }> };
-    }>;
-    usageMetadata?: {
-      promptTokenCount?: number;
-      candidatesTokenCount?: number;
-    };
-  };
-
-  const rawText =
-    data.candidates?.[0]?.content?.parts
-      ?.map((p) => p.text ?? '')
-      .join('') ?? '';
-  const inputTokens = data.usageMetadata?.promptTokenCount ?? 1200;
-  const outputTokens = data.usageMetadata?.candidatesTokenCount ?? 400;
-  const rates = getParserRates(model, {
-    input: GEMINI_PARSER_INPUT_PER_1M,
-    output: GEMINI_PARSER_OUTPUT_PER_1M,
-  });
-  const actualCostUsd =
-    (inputTokens * rates.input + outputTokens * rates.output) / 1_000_000;
-
-  return { rawText, actualCostUsd, provider: 'google', model };
+  throw new Error(`Gemini API responded with status ${lastStatus}`);
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
   // 1. Check whether AI intake is enabled and configured BEFORE consuming rate limits or buffering body
   const aiDisabled = process.env.DISABLE_AI_INTAKE === 'true';
-  const rawOpenaiKey = process.env.OPENAI_API_KEY?.trim();
-  const anthropicKey = process.env.ANTHROPIC_API_KEY?.trim();
-  // Also auto-detect if a Google AI Studio key (AIza...) was pasted into OPENAI_API_KEY
+  const rawOpenaiKey = cleanEnvKey(process.env.OPENAI_API_KEY);
+  const anthropicKey = cleanEnvKey(process.env.ANTHROPIC_API_KEY);
+  // Support GEMINI_API_KEY, GOOGLE_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, or AIza... pasted in OPENAI_API_KEY
   const geminiKey =
-    process.env.GEMINI_API_KEY?.trim() ||
-    process.env.GOOGLE_API_KEY?.trim() ||
+    cleanEnvKey(process.env.GEMINI_API_KEY) ||
+    cleanEnvKey(process.env.GOOGLE_API_KEY) ||
+    cleanEnvKey(process.env.GOOGLE_GENERATIVE_AI_API_KEY) ||
     (rawOpenaiKey?.startsWith('AIza') ? rawOpenaiKey : undefined);
   const openaiKey = rawOpenaiKey?.startsWith('AIza') ? undefined : rawOpenaiKey;
 

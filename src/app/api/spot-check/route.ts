@@ -172,6 +172,13 @@ async function runSideCall(
 
     if (choice.provider === 'google') {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(choice.executedModel)}:generateContent`;
+      const generationConfig: Record<string, unknown> = {
+        temperature: 0.2,
+        maxOutputTokens: Math.max(SPOT_CHECK_MAX_OUTPUT_TOKENS, 400),
+      };
+      if (choice.executedModel.startsWith('gemini-2.5')) {
+        generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      }
       const response = await fetch(endpoint, {
         method: 'POST',
         signal,
@@ -188,10 +195,7 @@ async function runSideCall(
             ],
           },
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: SPOT_CHECK_MAX_OUTPUT_TOKENS,
-          },
+          generationConfig,
         }),
       });
       if (!response.ok) {
@@ -199,7 +203,7 @@ async function runSideCall(
       }
       const data = (await response.json()) as {
         candidates?: Array<{
-          content?: { parts?: Array<{ text?: string }> };
+          content?: { parts?: Array<{ text?: string; thought?: boolean }> };
         }>;
         usageMetadata?: {
           promptTokenCount?: number;
@@ -208,7 +212,8 @@ async function runSideCall(
       };
       const text =
         data.candidates?.[0]?.content?.parts
-          ?.map((p) => p.text ?? '')
+          ?.filter((p) => !p.thought)
+          .map((p) => p.text ?? '')
           .join('')
           .trim() ?? '';
       const inputTokens = data.usageMetadata?.promptTokenCount ?? 120;
@@ -310,11 +315,17 @@ async function runSideCall(
 export async function POST(request: Request): Promise<NextResponse> {
   // 1. Check AI availability BEFORE consuming rate limits or buffering body
   const aiDisabled = process.env.DISABLE_AI_INTAKE === 'true';
-  const rawOpenaiKey = process.env.OPENAI_API_KEY?.trim();
-  const anthropicKey = process.env.ANTHROPIC_API_KEY?.trim();
+  const cleanKey = (v: string | undefined) => {
+    if (!v) return undefined;
+    const c = v.trim().replace(/^['"]|['"]$/g, '').trim();
+    return c || undefined;
+  };
+  const rawOpenaiKey = cleanKey(process.env.OPENAI_API_KEY);
+  const anthropicKey = cleanKey(process.env.ANTHROPIC_API_KEY);
   const geminiKey =
-    process.env.GEMINI_API_KEY?.trim() ||
-    process.env.GOOGLE_API_KEY?.trim() ||
+    cleanKey(process.env.GEMINI_API_KEY) ||
+    cleanKey(process.env.GOOGLE_API_KEY) ||
+    cleanKey(process.env.GOOGLE_GENERATIVE_AI_API_KEY) ||
     (rawOpenaiKey?.startsWith('AIza') ? rawOpenaiKey : undefined);
   const openaiKey = rawOpenaiKey?.startsWith('AIza') ? undefined : rawOpenaiKey;
 
