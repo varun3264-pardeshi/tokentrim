@@ -42,8 +42,8 @@ const LEGACY_MODEL_ALIASES: ReadonlyArray<{
   { pattern: /^o4-mini/i, targetId: 'gpt-6-luna', label: 'o4-mini' },
   { pattern: /^o3-mini/i, targetId: 'gpt-6-luna', label: 'o3-mini' },
   { pattern: /^gpt-4-turbo/i, targetId: 'gpt-6.2-sol', label: 'gpt-4-turbo' },
-  { pattern: /^gpt-4\.1/i, targetId: 'gpt-6.3-astra', label: 'gpt-4.1' },
-  { pattern: /^gpt-4o/i, targetId: 'gpt-6.3-astra', label: 'gpt-4o' },
+  { pattern: /^gpt-4\.1/i, targetId: 'gpt-6.2-sol', label: 'gpt-4.1' },
+  { pattern: /^gpt-4o/i, targetId: 'gpt-6.2-sol', label: 'gpt-4o' },
   { pattern: /^gpt-4/i, targetId: 'gpt-6.3-astra', label: 'gpt-4' },
   { pattern: /^gpt-5/i, targetId: 'gpt-6.3-astra', label: 'gpt-5' },
   { pattern: /^o[13]\b/i, targetId: 'gpt-6.3-astra', label: 'o1/o3' },
@@ -420,8 +420,15 @@ export function parseUsageCsv(rawCsv: string): CsvImportResult {
     `Imported ${lines.length} workload line${lines.length === 1 ? '' : 's'} aggregated by model.`,
   ];
   if (aliasedCount > 0) {
+    const aliasPairs = ranked
+      .filter((b) => b.hadAliasMapping)
+      .map((b) => {
+        const spec = getModelById(b.modelId)!;
+        const firstRaw = Array.from(b.rawNames)[0];
+        return `${firstRaw} → ${spec.name}`;
+      });
     notes.push(
-      'Legacy model names were mapped to their closest current catalog equivalents—review before calculating.',
+      `Mapped legacy names (${aliasPairs.join(', ')}) to closest price-matched catalog equivalents—review before calculating.`,
     );
   }
   if (buckets.size > INTAKE_MAX_LINES) {

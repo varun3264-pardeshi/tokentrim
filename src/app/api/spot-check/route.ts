@@ -22,8 +22,76 @@ interface LiveModelChoice {
   provider: 'openai' | 'anthropic' | 'google';
   apiKey: string;
   executedModel: string;
+  isHigherTier: boolean;
   inputPer1M: number;
   outputPer1M: number;
+}
+
+function buildChoiceForProvider(
+  provider: 'openai' | 'anthropic' | 'google',
+  apiKey: string,
+  isSmallOrFast: boolean,
+): LiveModelChoice {
+  if (provider === 'openai') {
+    if (isSmallOrFast) {
+      return {
+        provider: 'openai',
+        apiKey,
+        executedModel: 'gpt-4o-mini',
+        isHigherTier: false,
+        inputPer1M: 0.15,
+        outputPer1M: 0.6,
+      };
+    }
+    return {
+      provider: 'openai',
+      apiKey,
+      executedModel: 'gpt-4o',
+      isHigherTier: true,
+      inputPer1M: 2.5,
+      outputPer1M: 10.0,
+    };
+  }
+
+  if (provider === 'google') {
+    if (isSmallOrFast) {
+      return {
+        provider: 'google',
+        apiKey,
+        executedModel: 'gemini-2.5-flash-lite',
+        isHigherTier: false,
+        inputPer1M: 0.1,
+        outputPer1M: 0.4,
+      };
+    }
+    return {
+      provider: 'google',
+      apiKey,
+      executedModel: 'gemini-2.5-flash',
+      isHigherTier: true,
+      inputPer1M: 0.3,
+      outputPer1M: 2.5,
+    };
+  }
+
+  if (isSmallOrFast) {
+    return {
+      provider: 'anthropic',
+      apiKey,
+      executedModel: 'claude-3-5-haiku-latest',
+      isHigherTier: false,
+      inputPer1M: 0.8,
+      outputPer1M: 4.0,
+    };
+  }
+  return {
+    provider: 'anthropic',
+    apiKey,
+    executedModel: 'claude-3-5-sonnet-latest',
+    isHigherTier: true,
+    inputPer1M: 3.0,
+    outputPer1M: 15.0,
+  };
 }
 
 function resolveProxyModel(
@@ -35,64 +103,27 @@ function resolveProxyModel(
 ): LiveModelChoice {
   const isSmallOrFast =
     side === 'recommended' ||
-    spec.tierClass === 'small' ||
-    spec.tierClass === 'mid';
+    spec.tierClass === 'small';
 
+  // Prefer the requested model's own provider when its API key is configured
+  if (spec.providerId === 'openai' && openaiKey) {
+    return buildChoiceForProvider('openai', openaiKey, isSmallOrFast);
+  }
+  if (spec.providerId === 'anthropic' && anthropicKey) {
+    return buildChoiceForProvider('anthropic', anthropicKey, isSmallOrFast);
+  }
+  if (spec.providerId === 'google' && geminiKey) {
+    return buildChoiceForProvider('google', geminiKey, isSmallOrFast);
+  }
+
+  // Otherwise fall back to whichever provider key is configured on this deployment
   if (openaiKey) {
-    if (isSmallOrFast) {
-      return {
-        provider: 'openai',
-        apiKey: openaiKey,
-        executedModel: 'gpt-4o-mini',
-        inputPer1M: 0.15,
-        outputPer1M: 0.6,
-      };
-    }
-    return {
-      provider: 'openai',
-      apiKey: openaiKey,
-      executedModel: 'gpt-4o',
-      inputPer1M: 2.5,
-      outputPer1M: 10.0,
-    };
+    return buildChoiceForProvider('openai', openaiKey, isSmallOrFast);
   }
-
   if (geminiKey) {
-    if (isSmallOrFast) {
-      return {
-        provider: 'google',
-        apiKey: geminiKey,
-        executedModel: 'gemini-2.5-flash-lite',
-        inputPer1M: 0.1,
-        outputPer1M: 0.4,
-      };
-    }
-    return {
-      provider: 'google',
-      apiKey: geminiKey,
-      executedModel: 'gemini-2.5-flash',
-      inputPer1M: 0.3,
-      outputPer1M: 2.5,
-    };
+    return buildChoiceForProvider('google', geminiKey, isSmallOrFast);
   }
-
-  // Fallback to Anthropic when only ANTHROPIC_API_KEY is configured
-  if (isSmallOrFast) {
-    return {
-      provider: 'anthropic',
-      apiKey: anthropicKey as string,
-      executedModel: 'claude-3-5-haiku-latest',
-      inputPer1M: 0.8,
-      outputPer1M: 4.0,
-    };
-  }
-  return {
-    provider: 'anthropic',
-    apiKey: anthropicKey as string,
-    executedModel: 'claude-3-5-sonnet-latest',
-    inputPer1M: 3.0,
-    outputPer1M: 15.0,
-  };
+  return buildChoiceForProvider('anthropic', anthropicKey as string, isSmallOrFast);
 }
 
 function computeProjectedCostPer1k(
@@ -107,17 +138,27 @@ function computeProjectedCostPer1k(
   return singleCallUsd * 1000;
 }
 
-const GEMINI_SPOT_CHECK_FALLBACKS = [
-  'gemini-2.5-flash-lite',
+const GEMINI_HIGHER_TIER_FALLBACKS = [
   'gemini-2.5-flash',
+  'gemini-2.5-pro',
   'gemini-2.0-flash',
-  'gemini-2.0-flash-lite',
 ] as const;
+
+const GEMINI_SMALL_TIER_FALLBACKS = [
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash-lite',
+  'gemini-2.0-flash',
+] as const;
+
+interface DiscoveredGeminiTiers {
+  higherTier: string[];
+  smallerTier: string[];
+}
 
 async function discoverGeminiSpotCheckModels(
   apiKey: string,
   signal: AbortSignal,
-): Promise<string[]> {
+): Promise<DiscoveredGeminiTiers> {
   try {
     const res = await fetch(
       'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100',
@@ -127,7 +168,7 @@ async function discoverGeminiSpotCheckModels(
         headers: { 'x-goog-api-key': apiKey },
       },
     );
-    if (!res.ok) return [];
+    if (!res.ok) return { higherTier: [], smallerTier: [] };
     const data = (await res.json()) as {
       models?: Array<{
         name?: string;
@@ -151,13 +192,19 @@ async function discoverGeminiSpotCheckModels(
           !id.includes('computer-use'),
       );
     const flashLite = eligible.filter((id) => id.includes('flash-lite'));
+    const pro = eligible.filter((id) => id.includes('pro'));
     const flash = eligible.filter(
       (id) => id.includes('flash') && !id.includes('flash-lite'),
     );
-    const other = eligible.filter((id) => !id.includes('flash'));
-    return Array.from(new Set([...flashLite, ...flash, ...other])).slice(0, 6);
+    const other = eligible.filter(
+      (id) => !id.includes('flash') && !id.includes('pro'),
+    );
+    return {
+      higherTier: Array.from(new Set([...flash, ...pro, ...other])).slice(0, 6),
+      smallerTier: Array.from(new Set([...flashLite, ...flash])).slice(0, 6),
+    };
   } catch {
-    return [];
+    return { higherTier: [], smallerTier: [] };
   }
 }
 
@@ -166,7 +213,7 @@ async function runSideCall(
   choice: LiveModelChoice,
   prompt: string,
   signal: AbortSignal,
-  geminiCandidates?: string[],
+  geminiTiers?: DiscoveredGeminiTiers,
 ): Promise<{ side: SpotCheckSideResult; actualCostUsd: number; failed: boolean }> {
   const startedAt = Date.now();
   try {
@@ -210,6 +257,7 @@ async function runSideCall(
           requestedModelId: spec.id,
           executedModel: choice.executedModel,
           provider: choice.provider,
+          isProxy: choice.executedModel !== spec.id,
           text,
           latencyMs: Date.now() - startedAt,
           inputTokens,
@@ -226,13 +274,25 @@ async function runSideCall(
     }
 
     if (choice.provider === 'google') {
-      const modelsToTry = Array.from(
-        new Set([
-          choice.executedModel,
-          ...(geminiCandidates ?? []),
-          ...GEMINI_SPOT_CHECK_FALLBACKS,
-        ]),
-      ).slice(0, 6);
+      const modelsToTry = choice.isHigherTier
+        ? Array.from(
+            new Set([
+              choice.executedModel,
+              ...(geminiTiers?.higherTier ?? []),
+              ...GEMINI_HIGHER_TIER_FALLBACKS,
+              ...(geminiTiers?.smallerTier ?? []),
+              ...GEMINI_SMALL_TIER_FALLBACKS,
+            ]),
+          ).slice(0, 6)
+        : Array.from(
+            new Set([
+              choice.executedModel,
+              ...(geminiTiers?.smallerTier ?? []),
+              ...GEMINI_SMALL_TIER_FALLBACKS,
+              ...(geminiTiers?.higherTier ?? []),
+              ...GEMINI_HIGHER_TIER_FALLBACKS,
+            ]),
+          ).slice(0, 6);
 
       let lastStatus = 500;
       for (const model of modelsToTry) {
@@ -293,6 +353,7 @@ async function runSideCall(
             requestedModelId: spec.id,
             executedModel: model,
             provider: choice.provider,
+            isProxy: model !== spec.id,
             text,
             latencyMs: Date.now() - startedAt,
             inputTokens,
@@ -346,6 +407,7 @@ async function runSideCall(
         requestedModelId: spec.id,
         executedModel: choice.executedModel,
         provider: choice.provider,
+        isProxy: choice.executedModel !== spec.id,
         text,
         latencyMs: Date.now() - startedAt,
         inputTokens,
@@ -366,6 +428,7 @@ async function runSideCall(
         requestedModelId: spec.id,
         executedModel: choice.executedModel,
         provider: choice.provider,
+        isProxy: choice.executedModel !== spec.id,
         text: null,
         latencyMs: Date.now() - startedAt,
         inputTokens: 0,
@@ -524,8 +587,10 @@ export async function POST(request: Request): Promise<NextResponse> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), SPOT_CHECK_TIMEOUT_MS);
 
-  const geminiCandidates =
-    !openaiKey && geminiKey
+  const geminiTiers =
+    (currentChoice.provider === 'google' ||
+      recommendedChoice.provider === 'google') &&
+    geminiKey
       ? await discoverGeminiSpotCheckModels(geminiKey, controller.signal)
       : undefined;
 
@@ -538,14 +603,14 @@ export async function POST(request: Request): Promise<NextResponse> {
         currentChoice,
         parsed.data.prompt,
         controller.signal,
-        geminiCandidates,
+        geminiTiers,
       ),
       runSideCall(
         recommendedSpec,
         recommendedChoice,
         parsed.data.prompt,
         controller.signal,
-        geminiCandidates,
+        geminiTiers,
       ),
     ]);
   } finally {
@@ -574,11 +639,29 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
+  const isProxyComparison =
+    currentOutcome.side.isProxy || recommendedOutcome.side.isProxy;
+  const sameBackendModel =
+    currentOutcome.side.executedModel ===
+      recommendedOutcome.side.executedModel &&
+    currentOutcome.side.provider === recommendedOutcome.side.provider;
+
+  let note: string;
+  if (sameBackendModel && currentSpec.id !== recommendedSpec.id) {
+    note = `Honesty notice: only one live model (${currentOutcome.side.executedModel}) was available on this demo key, so both sides ran on ${currentOutcome.side.executedModel}. Treat this as a token/cost projection for ${currentSpec.name} vs. ${recommendedSpec.name} rather than a cross-model quality comparison.`;
+  } else if (isProxyComparison) {
+    note = `Tier-proxy preview: this deployment ran distinct live proxies (${currentOutcome.side.executedModel} vs. ${recommendedOutcome.side.executedModel}) rather than calling ${currentSpec.name} and ${recommendedSpec.name} directly; projected cost per 1,000 calls uses official catalog rates for ${currentSpec.name} vs. ${recommendedSpec.name}.`;
+  } else {
+    note = `Executed live on ${currentOutcome.side.executedModel} vs. ${recommendedOutcome.side.executedModel}; projected cost per 1,000 calls uses official catalog rates.`;
+  }
+
   const payload: SpotCheckResponse = {
     ok: true,
     current: currentOutcome.side,
     recommended: recommendedOutcome.side,
-    note: `Executed live using ${currentOutcome.side.executedModel} vs. ${recommendedOutcome.side.executedModel} as transparent tier proxies; projected cost per 1,000 calls uses catalog pricing for ${currentSpec.name} vs. ${recommendedSpec.name}.`,
+    isProxyComparison,
+    sameBackendModel,
+    note,
   };
 
   return NextResponse.json(payload);

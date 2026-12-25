@@ -48,6 +48,8 @@ export interface ModelSpec {
   taskTiers: Record<TaskType, QualityTier>;
   contextWindow: number;
   tradeOffNote: string;
+  /** True when pricing only applies during off-peak UTC/async windows (not 24/7 real-time traffic). */
+  offPeakOnly?: boolean;
 }
 
 export interface ProviderInfo {

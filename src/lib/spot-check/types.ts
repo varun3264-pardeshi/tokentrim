@@ -32,6 +32,8 @@ export interface SpotCheckSideResult {
   requestedModelId: string;
   executedModel: string;
   provider: 'openai' | 'anthropic' | 'google';
+  /** True when the live call ran on a tier-proxy model rather than the exact requested catalog model. */
+  isProxy: boolean;
   text: string | null;
   latencyMs: number;
   inputTokens: number;
@@ -44,5 +46,7 @@ export interface SpotCheckResponse {
   ok: true;
   current: SpotCheckSideResult;
   recommended: SpotCheckSideResult;
+  isProxyComparison: boolean;
+  sameBackendModel: boolean;
   note: string;
 }

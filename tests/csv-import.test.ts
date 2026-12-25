@@ -20,12 +20,13 @@ describe('parseUsageCsv', () => {
 
     expect(result.skippedRows).toBe(0);
     expect(result.lines).toHaveLength(1);
-    expect(result.lines[0].modelId).toBe('gpt-6.3-astra');
+    expect(result.lines[0].modelId).toBe('gpt-6.2-sol');
     expect(result.lines[0].requestsPerMonth).toBe(4000);
     expect(result.lines[0].avgInputTokens).toBe(1200);
     expect(result.lines[0].avgOutputTokens).toBe(300);
     expect(result.lines[0].repeatedPrefixShare).toBe(0.5);
-    expect(result.mappedNote).toContain('Legacy model names');
+    expect(result.mappedNote).toContain('Mapped legacy names');
+    expect(result.mappedNote).toContain('GPT-6.2 Sol');
   });
 
   it('parses Anthropic-style usage CSV with cached token columns', () => {

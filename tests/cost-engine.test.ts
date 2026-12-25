@@ -490,4 +490,46 @@ describe('TokenTrim deterministic cost engine', () => {
     expect(sanitized.monthlySavings).toBe(0);
     expect(Number.isNaN(sanitized.monthlySavings)).toBe(false);
   });
+
+  it('11. excludes off-peak-only models from synchronous 24/7 chat workloads while allowing them for deferrable batch jobs', () => {
+    // Live 24/7 customer chat (batchDeferrableShare = 0) must NOT recommend deepseek-flash-offpeak
+    const liveChat = calculateWorkloadLine(
+      makeLine({
+        modelId: 'gpt-6.2-sol',
+        taskType: 'chat',
+        qualityRequirement: 'good_enough',
+        requestsPerMonth: 100_000,
+        avgInputTokens: 1_000,
+        avgOutputTokens: 300,
+        repeatedPrefixShare: 0.2,
+        batchDeferrableShare: 0,
+      }),
+    );
+
+    expect(liveChat.recommendedModel.id).not.toBe('deepseek-flash-offpeak');
+    expect(
+      liveChat.topThreeOptions.some(
+        (opt) => opt.model.id === 'deepseek-flash-offpeak',
+      ),
+    ).toBe(false);
+    expect(liveChat.routingAssumedSplit.targetModel?.id).not.toBe(
+      'deepseek-flash-offpeak',
+    );
+
+    // Nightly deferrable batch job (batchDeferrableShare = 0.8) MAY recommend deepseek-flash-offpeak
+    const nightlyBatch = calculateWorkloadLine(
+      makeLine({
+        modelId: 'gpt-6.2-sol',
+        taskType: 'code_generation',
+        qualityRequirement: 'good_enough',
+        requestsPerMonth: 100_000,
+        avgInputTokens: 1_000,
+        avgOutputTokens: 300,
+        repeatedPrefixShare: 0.2,
+        batchDeferrableShare: 0.8,
+      }),
+    );
+
+    expect(nightlyBatch.recommendedModel.id).toBe('deepseek-flash-offpeak');
+  });
 });

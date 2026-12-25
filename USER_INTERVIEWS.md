@@ -20,7 +20,7 @@ Real, unedited notes from conversations with people using LLM APIs and AI subscr
 
 **Most surprising thing he said:** Their biggest real-world savings didn't come from switching models at all—they came from caching multi-turn voice history and eliminating **generated-and-discarded replies**, and their own text-model cost estimate was once **nearly 4x higher** than OpenAI's actual invoice.
 
-**What it changed in TokenTrim:** Validated our **zero-key client-side Usage CSV Import** (so teams import real invoices without API keys or candidate data leaving their server) and **Live Spot-Check** side-by-side testing. Also logged voice-turn caching and discarded-reply waste detection as our top post-MVP roadmap items.
+**What it changed in TokenTrim:** Validated our **zero-key client-side Usage CSV Import** (so teams import real invoices without API keys or candidate data leaving their server) and **Live Spot-Check** side-by-side testing. After he tested the live deployment on `2026-12-25`, his hands-on feedback drove three immediate fixes: (1) remapping `gpt-4o` in CSV import from `GPT-6.3 Astra` ($8/$40) to price-matched `GPT-6.2 Sol` ($2/$10) to eliminate a ~3.6x spend overestimate, (2) excluding `DeepSeek-V4.1-Flash (Off-Peak)` from 24/7 synchronous chat recommendations when `batchDeferrableShare < 0.5`, and (3) enforcing distinct tier-proxy selection plus explicit proxy/same-model honesty banners in Live Spot-Check. Voice-turn pricing and discarded-reply waste detection are logged as our top post-MVP roadmap items.
 
 ---
 

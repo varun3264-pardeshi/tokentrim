@@ -440,8 +440,9 @@ export const MODEL_CATALOG: readonly ModelSpec[] = [
       agentic_multistep: 'strong',
     },
     contextWindow: 1_000_000,
+    offPeakOnly: true,
     tradeOffNote:
-      'Identical quality to DeepSeek-V4.1-Flash at 50% off, but restricted to off-peak UTC windows and weekends (no further batch discount).',
+      'Identical quality to DeepSeek-V4.1-Flash at 50% off, but restricted to off-peak UTC windows and weekends (only recommended for deferrable/batch workloads).',
   },
 
   // =========================================================================

@@ -55,6 +55,13 @@ export const ROUTING_EASY_SHARE = 0.4;
 /** Flat 20% committed-capacity discount offered by Meterline on post-routing spend. */
 export const METERLINE_COMMITTED_DISCOUNT = 0.2;
 
+/**
+ * Minimum deferrable/batch share (50%) required before recommending an off-peak-only
+ * pricing tier (e.g. DeepSeek off-peak UTC hours). Synchronous 24/7 traffic such as
+ * live customer chat cannot rely on off-peak-only pricing.
+ */
+export const OFF_PEAK_MIN_BATCH_SHARE = 0.5;
+
 /** Monthly savings thresholds (USD) for portfolio CTA tiering. */
 export const CTA_HIGH_VALUE_THRESHOLD = 1000;
 export const CTA_ALREADY_EFFICIENT_THRESHOLD = 50;
@@ -221,23 +228,46 @@ function calculateBatchSavings(
 }
 
 /**
+ * Returns false for time-window-restricted off-peak models when the workload is
+ * predominantly real-time/24-7 (batchDeferrableShare < OFF_PEAK_MIN_BATCH_SHARE),
+ * unless the user is already explicitly running that model.
+ */
+function isModelEligibleForWorkload(
+  model: ModelSpec,
+  line: WorkloadLine,
+): boolean {
+  if (
+    model.offPeakOnly &&
+    line.batchDeferrableShare < OFF_PEAK_MIN_BATCH_SHARE &&
+    line.modelId !== model.id
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/**
  * Selects the cheapest small-tier model for smart routing:
  * prefers a small model from the same provider, falling back to the cheapest overall small model.
+ * Excludes off-peak-only models for synchronous 24/7 workloads.
  */
 function selectRoutingSmallModel(
   recommendedModel: ModelSpec,
-  requestsPerMonth: number,
-  avgInputTokens: number,
-  avgOutputTokens: number,
+  line: WorkloadLine,
 ): ModelSpec | null {
+  const { requestsPerMonth, avgInputTokens, avgOutputTokens } = line;
   const sameProviderSmall = MODEL_CATALOG.filter(
     (m) =>
-      m.providerId === recommendedModel.providerId && m.tierClass === 'small',
+      m.providerId === recommendedModel.providerId &&
+      m.tierClass === 'small' &&
+      isModelEligibleForWorkload(m, line),
   );
   const candidates =
     sameProviderSmall.length > 0
       ? sameProviderSmall
-      : MODEL_CATALOG.filter((m) => m.tierClass === 'small');
+      : MODEL_CATALOG.filter(
+          (m) => m.tierClass === 'small' && isModelEligibleForWorkload(m, line),
+        );
 
   if (candidates.length === 0) {
     return null;
@@ -326,8 +356,10 @@ export function calculateWorkloadLine(
 
   // Step 1: Model Downgrade
   const allowedTiers = ALLOWED_TIERS_BY_REQUIREMENT[line.qualityRequirement];
-  const eligibleRanked = MODEL_CATALOG.filter((model) =>
-    allowedTiers.includes(model.taskTiers[line.taskType]),
+  const eligibleRanked = MODEL_CATALOG.filter(
+    (model) =>
+      allowedTiers.includes(model.taskTiers[line.taskType]) &&
+      isModelEligibleForWorkload(model, line),
   )
     .map((model) => ({
       model,
@@ -403,12 +435,7 @@ export function calculateWorkloadLine(
   if (recommendedModel.tierClass === 'small') {
     routingRationale = `Not applied: ${recommendedModel.name} is already a small-tier model, so smart routing would overlap with the model downgrade.`;
   } else {
-    const routingSmallModel = selectRoutingSmallModel(
-      recommendedModel,
-      line.requestsPerMonth,
-      line.avgInputTokens,
-      line.avgOutputTokens,
-    );
+    const routingSmallModel = selectRoutingSmallModel(recommendedModel, line);
 
     if (routingSmallModel && postBatchCost > 0) {
       const smallBaseCost = calculateBaseMonthlyCost(

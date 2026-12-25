@@ -26,6 +26,8 @@ interface SpotCheckApiResponse {
   message?: string;
   error?: string;
   note?: string;
+  isProxyComparison?: boolean;
+  sameBackendModel?: boolean;
   current?: SpotCheckSideResult;
   recommended?: SpotCheckSideResult;
 }
@@ -56,6 +58,8 @@ export function LiveSpotCheck({ lines }: LiveSpotCheckProps) {
   const [comparison, setComparison] = useState<{
     current: SpotCheckSideResult;
     recommended: SpotCheckSideResult;
+    isProxyComparison?: boolean;
+    sameBackendModel?: boolean;
     note?: string;
   } | null>(null);
 
@@ -139,6 +143,8 @@ export function LiveSpotCheck({ lines }: LiveSpotCheckProps) {
       setComparison({
         current: payload.current,
         recommended: payload.recommended,
+        isProxyComparison: payload.isProxyComparison,
+        sameBackendModel: payload.sameBackendModel,
         note: payload.note,
       });
     } catch {
@@ -283,6 +289,31 @@ export function LiveSpotCheck({ lines }: LiveSpotCheckProps) {
 
       {comparison && (
         <div className="mt-5 space-y-3">
+          {(comparison.sameBackendModel || comparison.isProxyComparison) && (
+            <div
+              role="status"
+              className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs leading-relaxed ${
+                comparison.sameBackendModel
+                  ? 'border-rose-400/40 bg-rose-500/10 text-rose-100'
+                  : 'border-amber-400/35 bg-amber-500/10 text-amber-100'
+              }`}
+            >
+              <AlertTriangle
+                className={`mt-0.5 h-4 w-4 shrink-0 ${
+                  comparison.sameBackendModel
+                    ? 'text-rose-300'
+                    : 'text-amber-300'
+                }`}
+                aria-hidden="true"
+              />
+              <span>
+                {comparison.sameBackendModel
+                  ? `Same-model fallback: both sides ran on ${comparison.current.executedModel} because only one live model was available on this demo key. Do not treat this output as a cross-model quality diff—only the projected cost per 1k calls reflects ${selected.currentModel.name} vs. ${selected.recommendedModel.name}.`
+                  : `Tier-proxy preview: this free deployment ran ${comparison.current.executedModel} vs. ${comparison.recommended.executedModel} as distinct live tier proxies rather than calling ${selected.currentModel.name} and ${selected.recommendedModel.name} natively.`}
+              </span>
+            </div>
+          )}
+
           <div className="grid gap-4 md:grid-cols-2">
             {[
               {
@@ -309,10 +340,12 @@ export function LiveSpotCheck({ lines }: LiveSpotCheckProps) {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
                   <div>
                     <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                      {label}
+                      {side.isProxy ? `${label} (tier proxy)` : label}
                     </div>
                     <div className="text-sm font-semibold text-white">
-                      {modelName}
+                      {side.isProxy
+                        ? `${side.executedModel} (proxy for ${modelName})`
+                        : modelName}
                     </div>
                   </div>
                   <div className="text-right text-xs text-slate-300">
